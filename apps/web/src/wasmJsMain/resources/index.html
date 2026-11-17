@@ -3,8 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Skaldoria — Web Presentation Deck</title>
+    <title>Skaldoria — The Realm of the Master Storyteller</title>
+    <meta name="description" content="Skaldoria Web Presentation Studio — Author in pure Markdown and deliver hardware-accelerated decks in the browser powered by Kotlin Multiplatform &amp; Compose WebAssembly.">
+    <meta name="theme-color" content="#0B0F19">
+
+    <!-- Brand Favicon -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+    <!-- OpenGraph / Social Sharing Meta Tags -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Skaldoria">
+    <meta property="og:title" content="Skaldoria — The Realm of the Master Storyteller">
+    <meta property="og:description" content="120 FPS Markdown presentation deck powered by Kotlin Multiplatform &amp; Compose WebAssembly. Native LaTeX math, Mermaid diagrams, live polls, and WCAG 2.1 AA themes.">
+    <meta property="og:image" content="og-card.svg">
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Skaldoria — The Realm of the Master Storyteller">
+    <meta name="twitter:description" content="Author in pure Markdown. Deliver anywhere with Kotlin Multiplatform &amp; WebAssembly.">
+    <meta name="twitter:image" content="og-card.svg">
+
     <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
         html, body {
             margin: 0;
             padding: 0;
@@ -12,11 +34,180 @@
             height: 100vh;
             overflow: hidden;
             background-color: #0B0F19;
-            font-family: system-ui, -apple-system, sans-serif;
+            color: #F8FAFC;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Dedicated Compose Wasm mount point (keeps branded overlays as DOM siblings) */
+        #skaldoria-root {
+            position: fixed;
+            inset: 0;
+        }
+
+        /* Branded Wasm Boot Loader */
+        #skaldoria-boot-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at 50% 25%, #161F38 0%, #0B0F19 70%);
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+        #skaldoria-boot-loader.loaded {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .brand-emblem {
+            width: 76px;
+            height: 76px;
+            margin-bottom: 20px;
+            filter: drop-shadow(0 12px 28px rgba(99, 102, 241, 0.35));
+            animation: floatPulse 2.6s ease-in-out infinite;
+        }
+        .brand-title {
+            margin: 0;
+            font-size: 38px;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            background: linear-gradient(135deg, #F8FAFC 0%, #C7D2FE 55%, #38BDF8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .brand-tagline {
+            margin: 6px 0 28px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: #38BDF8;
+        }
+        .loader-bar-track {
+            width: 240px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.16);
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+        .loader-bar-fill {
+            width: 45%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #6366F1, #8B5CF6, #38BDF8);
+            animation: indeterminateSlide 1.35s ease-in-out infinite;
+        }
+        .loader-status {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: #94A3B8;
+            margin-bottom: 32px;
+        }
+        .shortcut-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            max-width: 560px;
+            padding: 0 20px;
+        }
+        .shortcut-pill {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: #CBD5E1;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 999px;
+            padding: 6px 12px;
+        }
+        .shortcut-pill kbd {
+            color: #38BDF8;
+            font-weight: 700;
+        }
+
+        /* Drag-and-Drop Overlay */
+        #skaldoria-drop-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(11, 15, 25, 0.86);
+            backdrop-filter: blur(8px);
+            border: 3px dashed #38BDF8;
+            margin: 16px;
+            border-radius: 20px;
+            pointer-events: none;
+        }
+        #skaldoria-drop-overlay.active {
+            display: flex;
+        }
+        .drop-card {
+            text-align: center;
+            padding: 32px 48px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+        .drop-card h2 {
+            margin: 0 0 8px;
+            font-size: 24px;
+            color: #F8FAFC;
+        }
+        .drop-card p {
+            margin: 0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            color: #38BDF8;
+        }
+
+        @keyframes indeterminateSlide {
+            0% { transform: translateX(-110%); }
+            50% { transform: translateX(65%); }
+            100% { transform: translateX(230%); }
+        }
+        @keyframes floatPulse {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
         }
     </style>
 </head>
 <body>
+    <div id="skaldoria-root"></div>
+
+    <div id="skaldoria-boot-loader" role="status" aria-live="polite">
+        <img class="brand-emblem" src="favicon.svg" alt="Skaldoria Emblem">
+        <h1 class="brand-title">SKALDORIA</h1>
+        <p class="brand-tagline">The Realm of the Master Storyteller</p>
+        <div class="loader-bar-track">
+            <div class="loader-bar-fill"></div>
+        </div>
+        <div class="loader-status">Initializing Kotlin/Wasm Presentation Engine…</div>
+        <div class="shortcut-pills">
+            <span class="shortcut-pill"><kbd>←</kbd> <kbd>→</kbd> / <kbd>Space</kbd> Navigate</span>
+            <span class="shortcut-pill"><kbd>G</kbd> Slide Grid</span>
+            <span class="shortcut-pill"><kbd>Ctrl+P</kbd> Command Palette</span>
+            <span class="shortcut-pill"><kbd>T</kbd> Cycle Theme</span>
+            <span class="shortcut-pill">Drop any <kbd>.md</kbd> file</span>
+        </div>
+    </div>
+
+    <div id="skaldoria-drop-overlay">
+        <div class="drop-card">
+            <h2>Drop Markdown Deck to Present</h2>
+            <p>Supports standard .md slides, LaTeX math, Mermaid diagrams &amp; live polls</p>
+        </div>
+    </div>
+
+    <input id="skaldoria-file-input" type="file" accept=".md,.markdown,text/markdown,text/plain" style="display: none" />
+
     <script src="skaldoria-web.js"></script>
 </body>
 </html>

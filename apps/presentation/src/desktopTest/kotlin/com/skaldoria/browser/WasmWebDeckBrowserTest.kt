@@ -79,6 +79,7 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
             "html" -> "text/html; charset=utf-8"
             "js", "mjs" -> "application/javascript; charset=utf-8"
             "wasm" -> "application/wasm"
+            "svg" -> "image/svg+xml"
             "css" -> "text/css; charset=utf-8"
             "json", "map" -> "application/json; charset=utf-8"
             else -> "application/octet-stream"
@@ -91,12 +92,26 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
     }
 
     @Test
-    fun `wasm web deck boots in Chromium and navigates slides`() {
+    fun `wasm web deck boots in Chromium with branded metadata and navigates slides`() {
         page.setViewportSize(1280, 720)
         page.navigate("$baseUrl/index.html")
 
         page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaDeckStatus.slideCount > 1")
 
+        assertEquals(
+            "favicon.svg",
+            page.locator("link[rel='icon']").getAttribute("href"),
+            "Custom brand SVG favicon should be linked"
+        )
+        assertEquals(
+            "og-card.svg",
+            page.locator("meta[property='og:image']").getAttribute("content"),
+            "OpenGraph social card image should be configured"
+        )
+        assertTrue(
+            page.evaluate("() => document.getElementById('skaldoria-boot-loader').classList.contains('loaded')") as Boolean,
+            "Branded Wasm boot loader should transition to loaded once the first slide renders"
+        )
         assertTrue(page.locator("canvas").count() >= 1, "Compose Wasm viewport should mount a canvas")
         assertEquals("0", page.locator("body").getAttribute("data-slide-index"))
 
@@ -120,10 +135,12 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
         assertEquals("3", page.locator("body").getAttribute("data-slide-count"))
         assertEquals("First Wasm Slide", page.locator("body").getAttribute("data-slide-title"))
+        assertEquals("First Wasm Slide — Skaldoria", page.title())
 
         page.evaluate("() => { window.location.hash = '#slide=3'; }")
         page.waitForFunction("() => document.body.getAttribute('data-slide-index') === '2'")
         assertEquals("Third Wasm Slide", page.locator("body").getAttribute("data-slide-title"))
+        assertEquals("Third Wasm Slide — Skaldoria", page.title())
 
         assertTrue(pageErrors.isEmpty(), "Wasm web deck produced console/page errors: $pageErrors")
     }

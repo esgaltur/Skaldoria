@@ -4,12 +4,13 @@
 
 **The Realm of the Master Storyteller**
 
-*A 120 FPS native presentation studio powered by Kotlin Multiplatform & Compose Desktop.*
+*A 120 FPS native presentation studio powered by Kotlin Multiplatform — on the desktop with Compose, and instantly in any browser via WebAssembly.*
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.0-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Compose Multiplatform](https://img.shields.io/badge/Compose_Desktop-1.11.1-4285F4.svg?style=flat-square&logo=jetpackcompose&logoColor=white)](https://www.jetbrains.com/lp/compose-multiplatform/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.0-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Compose Multiplatform](https://img.shields.io/badge/Compose_Multiplatform-1.11.1-4285F4.svg?style=flat-square&logo=jetpackcompose&logoColor=white)](https://www.jetbrains.com/lp/compose-multiplatform/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-brightgreen.svg?style=flat-square)]()
+[![Java](https://img.shields.io/badge/Java-25-ED8B00.svg?style=flat-square)](https://openjdk.org/projects/jdk/25/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WebAssembly-brightgreen.svg?style=flat-square)]()
 [![WCAG 2.1](https://img.shields.io/badge/WCAG%202.1-AA%20Compliant-success.svg?style=flat-square)]()
 
 </div>
@@ -192,7 +193,7 @@ subgraphs are flattened — a node joins the innermost group that declared it. W
 ### Running from Source
 
 The repository root is a Gradle aggregator. Each application lives in its own module:
-`:skaldoria-presentation`, `:skaldoria-writer`, `:skaldoria-canvas`, and `:skaldoria-cv`; shared parsing and
+`:skaldoria-presentation`, `:skaldoria-web`, `:skaldoria-writer`, `:skaldoria-canvas`, and `:skaldoria-cv`; shared parsing and
 rendering live in `:skaldoria-markdown` and `:skaldoria-shared-ui`.
 
 [`skaldoria-cv`](./apps/cv/README.md) authors CVs end to end: semantic Markdown editing,
@@ -209,6 +210,31 @@ cd skaldoria
 # Run desktop application via Gradle
 ./gradlew :skaldoria-presentation:run
 ```
+
+### 🌐 Skaldoria Web — Present Straight from the Browser
+
+`:skaldoria-web` (`apps/web`) compiles the same slide engine, layouts, HUD, command palette, grid
+overview and annotations to a static **Kotlin/Wasm** bundle — no install, no server-side code.
+
+- **Branded studio shell**: a crown-emblem boot screen with shortcut hints while the Wasm engine
+  initialises, an SVG favicon, and OpenGraph/Twitter cards (`og-card.svg`) so shared links unfurl
+  with a proper preview.
+- **Top bar** (`WebBrandHeader`): version badge, active deck name, **Open .md**, **Showcase** reset,
+  theme cycler (`T`), and browser fullscreen.
+- **Bring your own deck**: drag-and-drop any `.md` file onto the page, use the file picker, or link
+  one remotely with `?deck=<url>`.
+- **Deep links**: `#slide=N` opens a specific slide, and the hash follows navigation.
+
+```bash
+# Build the static site -> apps/web/build/dist/wasmJs/productionExecutable
+./gradlew :skaldoria-web:wasmJsBrowserDistribution
+
+# Or run a local dev server
+./gradlew :skaldoria-web:wasmJsBrowserDevelopmentRun
+```
+
+The output directory can be dropped onto any static host (GitHub Pages, Netlify, Caddy, S3); serve
+`.wasm` files as `application/wasm`.
 
 ### Running Unit Tests
 

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0F19"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1020" cy="140" r="260" fill="#6366F1" opacity="0.12"/>
+  <circle cx="180" cy="520" r="220" fill="#38BDF8" opacity="0.08"/>
+  <rect x="60" y="60" width="1080" height="510" rx="28" fill="#0F172A" fill-opacity="0.78" stroke="url(#accent)" stroke-width="2"/>
+  <!-- Crown Emblem -->
+  <g transform="translate(110, 125)">
+    <rect x="0" y="0" width="84" height="84" rx="20" fill="#1E293B" stroke="url(#accent)" stroke-width="2.5"/>
+    <path d="M20 56 L27 30 L42 44 L57 30 L64 56 Z" fill="url(#gold)"/>
+    <circle cx="27" cy="25" r="3.5" fill="#FDE68A"/>
+    <circle cx="42" cy="38" r="4" fill="#FDE68A"/>
+    <circle cx="57" cy="25" r="3.5" fill="#FDE68A"/>
+  </g>
+  <text x="218" y="165" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="48" font-weight="900" letter-spacing="1">SKALDORIA</text>
+  <text x="220" y="198" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" letter-spacing="3">THE REALM OF THE MASTER STORYTELLER</text>
+  <text x="110" y="305" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="54" font-weight="800">Author in Pure Markdown.</text>
+  <text x="110" y="372" fill="#A5B4FC" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="54" font-weight="800">Deliver Anywhere at 120 FPS.</text>
+  <text x="110" y="440" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24">Kotlin Multiplatform &amp; Compose • Native Desktop + WebAssembly Browser Engine</text>
+  <!-- Feature Pills -->
+  <g transform="translate(110, 480)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">
+    <rect x="0" y="0" width="180" height="42" rx="21" fill="#1E293B" stroke="#334155"/>
+    <text x="90" y="27" fill="#E2E8F0" text-anchor="middle">Kotlin/Wasm 2.4</text>
+    <rect x="198" y="0" width="210" height="42" rx="21" fill="#1E293B" stroke="#334155"/>
+    <text x="303" y="27" fill="#E2E8F0" text-anchor="middle">LaTeX &amp; Mermaid</text>
+    <rect x="426" y="0" width="210" height="42" rx="21" fill="#1E293B" stroke="#334155"/>
+    <text x="531" y="27" fill="#E2E8F0" text-anchor="middle">WCAG 2.1 AA Themes</text>
+    <rect x="654" y="0" width="220" height="42" rx="21" fill="#1E293B" stroke="#334155"/>
+    <text x="764" y="27" fill="#38BDF8" text-anchor="middle">Zero-Install Web Deck</text>
+  </g>
+</svg>

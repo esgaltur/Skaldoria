@@ -14,13 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`:skaldoria-web:wasmJsBrowserDistribution`), supporting `?deck=<url>` remote Markdown loading,
   drag-and-drop `.md` files, and `#slide=N` deep links, verified end-to-end in headless Chromium via
   Playwright (`WasmWebDeckBrowserTest`).
+- **Branded Skaldoria Web experience.** The browser viewer now ships a crown-and-slide SVG
+  favicon, a 1200×630 OpenGraph/Twitter social card (`og-card.svg`) with matching meta tags, a
+  branded boot screen with keyboard-shortcut hints shown while the Wasm engine initialises, a
+  drag-and-drop overlay for `.md` files, and a `WebBrandHeader` top bar (version badge, active
+  deck name, **Open .md** file picker, **Showcase** reset, theme cycler, and browser fullscreen).
+  Compose mounts into a dedicated `#skaldoria-root` container so these overlays stay intact.
 
 ### Changed
 - **Upgraded the build toolchain and runtime to Java 25.** All Gradle convention plugins, the
   Gradle daemon JVM toolchain (`gradle/gradle-daemon-jvm.properties`), IDE project settings, and CI
   workflows now target JDK 25, with `--enable-native-access=ALL-UNNAMED` configured for Skiko
   native library loading under JEP 472.
-- **Upgraded to Kotlin 2.4.0-RC1 and Compose Multiplatform 1.11.0-beta02 with `wasmJs` browser
+- **Upgraded to Kotlin 2.4.0 and Compose Multiplatform 1.11.1 with `wasmJs` browser
   targets across core and presentation modules.** `:skaldoria-markdown` (`core/markdown`),
   `:skaldoria-shared-ui` (`core/ui`), and `:skaldoria-presentation` (`apps/presentation`) now
   compile for both Desktop JVM and WebAssembly (`wasmJs`). Shared UI components, themes,
