@@ -1,18 +1,33 @@
 rootProject.name = "Skaldoria"
 
 /**
- * The markdown engine, extracted so it can be compiled, tested and benchmarked without Compose
- * on the classpath. See `skaldoria-markdown/docs/MARKDOWN_UNIFICATION_PLAN.md`, Phase A.
+ * Folders say what a module *is*; Gradle paths stay what they always were.
+ *
+ *  - `core/`  — multiplatform libraries shared by every product (desktop JVM and browser Wasm).
+ *  - `apps/`  — runnable application shells and their packaging.
+ *
+ * Project names are pinned to their historical `:skaldoria-*` paths so task names in CI, the
+ * release scripts and `-PreleaseBuildRoot` output folders are unaffected by where code lives.
  */
-include(":skaldoria-markdown")
-include(":skaldoria-presentation")
-include(":skaldoria-writer")
-include(":skaldoria-shared-ui")
-include(":skaldoria-canvas")
-include(":skaldoria-cv")
-include(":skaldoria-cv-core")
+val modules = linkedMapOf(
+    // The markdown engine, extracted so it can be compiled, tested and benchmarked without
+    // Compose on the classpath. See `core/markdown/docs/MARKDOWN_UNIFICATION_PLAN.md`, Phase A.
+    "skaldoria-markdown" to "core/markdown",
+    "skaldoria-shared-ui" to "core/ui",
+    "skaldoria-cv-core" to "core/cv",
+    "skaldoria-presentation" to "apps/presentation",
+    "skaldoria-writer" to "apps/writer",
+    "skaldoria-canvas" to "apps/canvas",
+    "skaldoria-cv" to "apps/cv",
+)
+modules.forEach { (name, dir) ->
+    include(":$name")
+    project(":$name").projectDir = file(dir)
+}
 
 pluginManagement {
+    // Convention plugins (`skaldoria.*`) — see build-logic/settings.gradle.kts.
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()

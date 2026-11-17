@@ -25,7 +25,7 @@ All contributions to Skaldoria must strictly follow **SOLID principles**, **Clea
 ### 4. Clean Code & Comprehensive Unit Testing
 - Write descriptive function and variable names without abbreviations.
 - Keep composable functions short, modular, and reusable.
-- Accompany every presentation parser, theme, or state change with tests under `skaldoria-presentation/src/desktopTest/kotlin`.
+- Accompany every presentation parser, theme, or state change with tests under `apps/presentation/src/desktopTest/kotlin`.
 - **A regression test must fail before the fix.** Verify it by reintroducing the bug, or the test
   is decoration. This is not theoretical: a guard that passes both before and after has been
   written here before.
@@ -152,8 +152,8 @@ exists in both modules hides which one a name came from.
 ## 🛠️ Development Workflow
 
 ### Prerequisites
-- JDK 17 or higher
-- Kotlin **2.2.0**, Gradle **9.6.1** — both come from the build; use the wrapper (`./gradlew`),
+- JDK 25
+- Kotlin **2.4.0**, Gradle **9.6.1** — both come from the build; use the wrapper (`./gradlew`),
   never a system Gradle. These are the versions the build is actually written against; the
   older "Kotlin 2.1+ / Gradle 8.5+" claim that used to stand here understated them, and a
   contributor on 8.5 found out the hard way.
@@ -191,7 +191,7 @@ screen. The workflow's `render_tests` input takes `xvfb` if you want them to act
 # What verify.ps1 runs, if you prefer the raw commands:
 
 # 1. Presentation and Markdown engine tests (scripts/verify.ps1 runs every module)
-./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:test
+./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest
 
 # 2. The zero-warning NFR (section 6). Production and test code must both compile clean.
 ./gradlew :skaldoria-presentation:compileKotlinDesktop :skaldoria-presentation:compileTestKotlinDesktop -PwarningsAsErrors
@@ -237,7 +237,7 @@ Platform-specific builds are also available:
 ```
 
 Every entry point verifies first, writes SHA-256 checksums, and publishes through `gh` only when
-asked to. Ubuntu/WSL needs JDK 17+, `tar`, and `sha256sum`; install `fakeroot` and `dpkg` for DEB
+asked to. Ubuntu/WSL needs JDK 25, `tar`, and `sha256sum`; install `fakeroot` and `dpkg` for DEB
 installers and `rpm` for RPM installers. Without those optional packaging tools the portable
 Linux application archives and runnable JARs are still produced.
 
@@ -258,7 +258,7 @@ display exists but rendering still should not be attempted.
 **Do not reach for `@Ignore` when a render test fails on a headless box.** That was tried, and it
 disabled 8 keyboard tests on every machine — including the ones where they run fine — to work
 around one environment. A platform problem gets a platform-conditional skip. See `PLT-08` in
-[`skaldoria-presentation/docs/FEATURE_INDEX.md`](./skaldoria-presentation/docs/FEATURE_INDEX.md).
+[`apps/presentation/docs/FEATURE_INDEX.md`](./apps/presentation/docs/FEATURE_INDEX.md).
 
 ---
 

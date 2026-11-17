@@ -1,11 +1,12 @@
 [versions]
-kotlin = "2.2.0"
+kotlin = "2.4.0"
 compose-plugin = "1.11.1"
 # Compose Multiplatform artifact line used by components-resources.
 compose-multiplatform = "1.11.1"
 compose-material3 = "1.9.0"
 compose-material-icons = "1.7.3"
 kotlinx-coroutines = "1.11.0"
+kotlinx-datetime = "0.8.0"
 junit-jupiter = "5.11.4"
 # Test-only. Reads back what CvPdfRenderer writes, for the CV-NFR-101 conformance guards.
 # Deliberately NOT a runtime dependency: the PDF writer is hand-rolled so the shipped
@@ -27,6 +28,10 @@ compose-material-icons-extended = { module = "org.jetbrains.compose.material:mat
 # The replacement coordinate for compose.components.resources
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+# Build-logic only: the conventions compile against these plugins' APIs.
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+compose-gradle-plugin = { module = "org.jetbrains.compose:compose-gradle-plugin", version.ref = "compose-plugin" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }

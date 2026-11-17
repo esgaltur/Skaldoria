@@ -46,7 +46,7 @@ if ($BuildRoot) {
 Push-Location $ProjectRoot
 try {
     Write-Host "`n[1/2] Running all test suites..." -ForegroundColor Yellow
-    & .\gradlew.bat :skaldoria-presentation:desktopTest :skaldoria-markdown:test :skaldoria-shared-ui:desktopTest :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest :skaldoria-cv-core:test :skaldoria-cv:desktopTest -PwarningsAsErrors --no-daemon @renderFlag @buildRootFlag
+    & .\gradlew.bat :skaldoria-presentation:desktopTest :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest :skaldoria-shared-ui:desktopTest :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest :skaldoria-cv-core:test :skaldoria-cv:desktopTest -PwarningsAsErrors --no-daemon @renderFlag @buildRootFlag
     if ($LASTEXITCODE -ne 0) {
         Write-Error 'Test suite failed.'
         exit $LASTEXITCODE
@@ -54,7 +54,7 @@ try {
     Write-Host '  -> All tests passed.' -ForegroundColor Green
 
     Write-Host "`n[2/2] Compiling with warnings as errors..." -ForegroundColor Yellow
-    & .\gradlew.bat :skaldoria-presentation:compileKotlinDesktop :skaldoria-presentation:compileTestKotlinDesktop :skaldoria-shared-ui:compileKotlinDesktop :skaldoria-shared-ui:compileTestKotlinDesktop :skaldoria-writer:compileKotlinDesktop :skaldoria-writer:compileTestKotlinDesktop :skaldoria-canvas:compileKotlinDesktop :skaldoria-canvas:compileTestKotlinDesktop :skaldoria-cv-core:compileKotlin :skaldoria-cv-core:compileTestKotlin :skaldoria-cv:compileKotlinDesktop :skaldoria-cv:compileTestKotlinDesktop -PwarningsAsErrors --no-daemon @buildRootFlag
+    & .\gradlew.bat :skaldoria-presentation:compileKotlinDesktop :skaldoria-presentation:compileTestKotlinDesktop :skaldoria-markdown:compileKotlinJvm :skaldoria-markdown:compileKotlinWasmJs :skaldoria-shared-ui:compileKotlinDesktop :skaldoria-shared-ui:compileTestKotlinDesktop :skaldoria-shared-ui:compileKotlinWasmJs :skaldoria-shared-ui:compileTestKotlinWasmJs :skaldoria-writer:compileKotlinDesktop :skaldoria-writer:compileTestKotlinDesktop :skaldoria-canvas:compileKotlinDesktop :skaldoria-canvas:compileTestKotlinDesktop :skaldoria-cv-core:compileKotlin :skaldoria-cv-core:compileTestKotlin :skaldoria-cv:compileKotlinDesktop :skaldoria-cv:compileTestKotlinDesktop -PwarningsAsErrors --no-daemon @buildRootFlag
     if ($LASTEXITCODE -ne 0) {
         Write-Error 'Compilation reported warnings. Fix the cause; do not suppress it (CONTRIBUTING.md section 10).'
         exit $LASTEXITCODE

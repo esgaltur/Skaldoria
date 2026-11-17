@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Upgraded the build toolchain and runtime to Java 25.** All Gradle convention plugins, the
+  Gradle daemon JVM toolchain (`gradle/gradle-daemon-jvm.properties`), IDE project settings, and CI
+  workflows now target JDK 25, with `--enable-native-access=ALL-UNNAMED` configured for Skiko
+  native library loading under JEP 472.
+- **Upgraded to Kotlin 2.4.0-RC1 and Compose Multiplatform 1.11.0-beta02 with `wasmJs` browser
+  targets for core modules.** `:skaldoria-markdown` (`core/markdown`) and `:skaldoria-shared-ui`
+  (`core/ui`) now compile for both Desktop JVM and WebAssembly (`wasmJs`). Shared UI components,
+  themes, code/math/table/diagram renderers, and Gantt scheduling (`kotlinx.datetime`) live in
+  `commonMain` and `commonTest`.
+- **Reorganised the repository into `core/`, `apps/`, and `build-logic/`.** Shared libraries live
+  under `core/markdown`, `core/ui`, and `core/cv`; applications live under `apps/presentation`,
+  `apps/writer`, `apps/canvas`, and `apps/cv`; shared Gradle convention plugins live in
+  `build-logic/`.
+
+### Fixed
+- **Slides silently dropped content their layout did not expect.** Each layout drew only the
+  element kinds it was built for and skipped the rest: two code blocks with no prose rendered
+  as an empty slide, an image beside a quote vanished, `layout: code` hid every paragraph, and a
+  table or image on a poll slide never appeared. Every layout now places its signature element
+  and renders everything else in authored order, shrinking to fit when needed.
+  `LayoutContentPlanner` decides the split and is tested over every layout. Existing decks may
+  look fuller where they were losing content.
+- **Numbered lists showed bullets** in the side-by-side code and image layouts and in HTML
+  exports.
+- **A heading starting with "Slide" was hidden** on diagram, code and maths slides ("Slide
+  transitions" disappeared). The parser now records whether a title was written
+  (`Slide.hasAuthoredTitle`) instead of the renderer guessing from the text.
+- **Poll slides showed a QR code when the companion server was not running**, pointing phones at
+  a port nothing listened on. They also enumerated the network adapters on every redraw. The
+  audience URL now comes from the running server, follows the adapter chosen in the pairing
+  dialog, and is replaced by a hint while the server is off.
+- **The ZIP image export drew slides with a separate Java2D renderer**: diagrams were a text
+  placeholder, code stopped at seven lines and text ran off the edge. It now renders the same
+  composables as the deck window, and the archive is written atomically.
+- **"Export HTML" needed the internet.** It used an older second exporter that loaded KaTeX and
+  Mermaid from a CDN, had wrong theme colours (EXP-1) and linked local images by raw path.
+  Both HTML exports now share one renderer and are self-contained.
+- **Diagrams and formulas ran off the page in PDF export.** Embedded images had no size bound.
+- **Export failures were silent.** A failed PDF, ZIP or HTML export did nothing visible; it is
+  now reported in the error dialog.
+- **Saving could truncate a deck.** Single-file saves, project slide files, the project manifest
+  and the canvas markdown export wrote in place; all are now published atomically (COR-17).
+- **Adding a slide file to a project could overwrite an existing file** when a slide had been
+  removed earlier, because the new name was derived from the slide count.
+
 ## [1.3.2] - 2026-11-12
 
 ### Fixed
@@ -50,15 +96,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.3.0] - 2026-10-26
 
 Roadmap and delivery work. The candidate feature set is catalogued in
-[`skaldoria-presentation/docs/FEATURE_INDEX.md`](./skaldoria-presentation/docs/FEATURE_INDEX.md); the connectivity design is
-[ADR-005](./skaldoria-presentation/docs/adr/005-companion-link-establishment.md).
+[`apps/presentation/docs/FEATURE_INDEX.md`](./apps/presentation/docs/FEATURE_INDEX.md); the connectivity design is
+[ADR-005](./apps/presentation/docs/adr/005-companion-link-establishment.md).
 Test suite: **235 to 1207 tests**, zero compiler warnings — 561 `:skaldoria-presentation`,
 192 `:skaldoria-shared-ui`, 133 `:skaldoria-markdown`, 99 `:skaldoria-cv`, 93 `:skaldoria-canvas`,
 68 `:skaldoria-cv-core`, 61 `:skaldoria-writer`.
 
 ### Performance
 
-Measured, not guessed — see [`PERFORMANCE_BASELINE.md`](./skaldoria-presentation/docs/PERFORMANCE_BASELINE.md).
+Measured, not guessed — see [`PERFORMANCE_BASELINE.md`](./apps/presentation/docs/PERFORMANCE_BASELINE.md).
 
 - **The editor's syntax highlighter compiled three regexes per line, on every keystroke.** They
   were `Regex(...)` literals inside the per-line loop, and the highlighter runs on every
@@ -90,7 +136,7 @@ Measured, not guessed — see [`PERFORMANCE_BASELINE.md`](./skaldoria-presentati
   enough to invent a regression that never existed. Three plausible causes were investigated
   against that noise before it was recognised as noise. The probe now reports the fastest of three
   passes and routes every result through a sink. **Figures in
-  [`PERFORMANCE_BASELINE.md`](./skaldoria-presentation/docs/PERFORMANCE_BASELINE.md) that predate this change should
+  [`PERFORMANCE_BASELINE.md`](./apps/presentation/docs/PERFORMANCE_BASELINE.md) that predate this change should
   be re-run before being trusted.**
 
 ### Added
@@ -412,7 +458,7 @@ Measured, not guessed — see [`PERFORMANCE_BASELINE.md`](./skaldoria-presentati
 
 ### Known gaps
 - Editor ⇄ slide synchronisation and find-result reveal remain open; both wait on the caret
-  foundation in [ADR-004](./skaldoria-presentation/docs/adr/004-editor-sync-and-presentation-hud.md) Phase 2.
+  foundation in [ADR-004](./apps/presentation/docs/adr/004-editor-sync-and-presentation-hud.md) Phase 2.
 - **No CI runs automatically** — hosted runner minutes are not free, so `.github/workflows/ci.yml`
   is `workflow_dispatch`-only. The project is still verified and released from a developer
   machine: `scripts/verify.ps1` is the gate (both test suites and the zero-warning build), and
@@ -425,15 +471,15 @@ Measured, not guessed — see [`PERFORMANCE_BASELINE.md`](./skaldoria-presentati
   of a pipe-less table, because recognising its header needs the one-line lookahead the parser has
   and the highlighter does not — and adding it would put lookahead on the per-keystroke path.
 - ~~**Test suites leak `PresentationState` coroutine scopes.**~~ **Fixed — see below (COR-14).**
-- **The ZIP image export draws only each slide's background, title and page number** — body
+- ~~**The ZIP image export draws only each slide's background, title and page number**~~ **Fixed in Unreleased.** — body
   content is never rendered. The HTML and PDF exports, and the slides phones see, are unaffected.
-- **`FileManager.generateStandaloneHtml` is an older second HTML exporter** that still loads
+- ~~**`FileManager.generateStandaloneHtml` is an older second HTML exporter**~~ **Fixed in Unreleased.** It still loads
   Mermaid from a CDN and links images by raw URL; it should be folded into `DeckExporter`.
 
 ## [1.2.0] - 2026-08-05
 
 A correctness and hardening release, following a systematic pre-release review of the codebase.
-The invariants established are recorded in [`QUALITY_BASELINE.md`](./skaldoria-presentation/docs/QUALITY_BASELINE.md).
+The invariants established are recorded in [`QUALITY_BASELINE.md`](./apps/presentation/docs/QUALITY_BASELINE.md).
 Test suite: **70 to 221 tests**.
 
 ### Security - companion server
@@ -584,7 +630,7 @@ Test suite: **70 to 221 tests**.
   - Multi-threaded executor with automatic port-fallback across 50 ports and ephemeral fallback.
   - CORS preflight (`OPTIONS`) handling and resilient error boundaries. *(The wildcard CORS headers were removed in 1.2.0 - they were a CSRF vector.)*
   - Added `/api/parking-lot/add` endpoint for remote companion integration.
-  - Documented architectural decisions and protocol evaluations in [ADR-001](./skaldoria-presentation/docs/adr/001-companion-server-architecture.md).
+  - Documented architectural decisions and protocol evaluations in [ADR-001](./apps/presentation/docs/adr/001-companion-server-architecture.md).
 
 ---
 

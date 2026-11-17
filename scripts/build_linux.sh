@@ -147,7 +147,8 @@ if [[ "${SKIP_TESTS}" == false ]]; then
     fi
     ./gradlew \
         :skaldoria-presentation:desktopTest \
-        :skaldoria-markdown:test \
+        :skaldoria-markdown:jvmTest \
+        :skaldoria-markdown:wasmJsNodeTest \
         :skaldoria-shared-ui:desktopTest \
         :skaldoria-writer:desktopTest \
         :skaldoria-canvas:desktopTest \
@@ -157,8 +158,12 @@ if [[ "${SKIP_TESTS}" == false ]]; then
     ./gradlew \
         :skaldoria-presentation:compileKotlinDesktop \
         :skaldoria-presentation:compileTestKotlinDesktop \
+        :skaldoria-markdown:compileKotlinJvm \
+        :skaldoria-markdown:compileKotlinWasmJs \
         :skaldoria-shared-ui:compileKotlinDesktop \
         :skaldoria-shared-ui:compileTestKotlinDesktop \
+        :skaldoria-shared-ui:compileKotlinWasmJs \
+        :skaldoria-shared-ui:compileTestKotlinWasmJs \
         :skaldoria-writer:compileKotlinDesktop \
         :skaldoria-writer:compileTestKotlinDesktop \
         :skaldoria-canvas:compileKotlinDesktop \

@@ -126,7 +126,7 @@ The companion binds to your local network, so the two roles are separated delibe
 
 > The companion is meant for a room you control. It is not hardened for the open internet, and it
 > speaks plain HTTP so phones can connect without certificate warnings — see
-> [ADR-001](./skaldoria-presentation/docs/adr/001-companion-server-architecture.md).
+> [ADR-001](./apps/presentation/docs/adr/001-companion-server-architecture.md).
 
 ### 7. 🧜‍♂️ Mermaid Diagrams — Rendered Natively
 
@@ -168,7 +168,7 @@ subgraphs are flattened — a node joins the innermost group that declared it. W
   as `data:` URIs, so the file needs no network and no CDN. The source is kept as `alt` text and in
   a `<details>` fallback.
 
-> Deck export above and [Skaldoria CV's PDF export](./skaldoria-cv/README.md) are deliberately
+> Deck export above and [Skaldoria CV's PDF export](./apps/cv/README.md) are deliberately
 > different mechanisms. A deck is a visual artefact and can defer page breaks to a browser; a CV is
 > read by machines, so it needs a writer that guarantees selectable text, embedded fonts and
 > pagination identical to the preview. CV export therefore emits PDF directly rather than printing
@@ -195,11 +195,11 @@ The repository root is a Gradle aggregator. Each application lives in its own mo
 `:skaldoria-presentation`, `:skaldoria-writer`, `:skaldoria-canvas`, and `:skaldoria-cv`; shared parsing and
 rendering live in `:skaldoria-markdown` and `:skaldoria-shared-ui`.
 
-[`skaldoria-cv`](./skaldoria-cv/README.md) authors CVs end to end: semantic Markdown editing,
+[`skaldoria-cv`](./apps/cv/README.md) authors CVs end to end: semantic Markdown editing,
 structural diagnostics, deterministic A4/Letter pagination, and **ATS-ready PDF export** with
 selectable text, live links and embedded fonts. Preview and export share one resolved layout, so
 the pages you approve are the pages that get written. Remaining work — page virtualisation and the
-pre-export ATS report — is tracked in its [implementation roadmap](./skaldoria-cv/docs/ROADMAP.md).
+pre-export ATS report — is tracked in its [implementation roadmap](./apps/cv/docs/ROADMAP.md).
 
 ```bash
 # Clone the repository
@@ -214,7 +214,7 @@ cd skaldoria
 
 ```bash
 # The presentation app and the shared engine
-./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:test
+./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest
 
 # Every module (955 tests)
 ./gradlew build
@@ -235,7 +235,7 @@ minutes cost money and a per-commit trigger spends them whether or not anyone wa
 
 ```bash
 ./gradlew :skaldoria-presentation:createDistributable
-# Output directory: skaldoria-presentation/build/compose/binaries/main/app/Skaldoria/Skaldoria.exe
+# Output directory: apps/presentation/build/compose/binaries/main/app/Skaldoria/Skaldoria.exe
 ```
 
 ### Cutting a Local Release
@@ -409,25 +409,25 @@ than being mistaken for a deck.
 
 ## 📚 Documentation & Guides
 
-* 📘 **[Comprehensive User Guide & Feature Manual](./skaldoria-presentation/docs/USER_GUIDE.md)**: Full walkthrough of slide authoring, layouts,
+* 📘 **[Comprehensive User Guide & Feature Manual](./apps/presentation/docs/USER_GUIDE.md)**: Full walkthrough of slide authoring, layouts,
   presenter console, wireless companions, and parking lot.
-* 📋 **[Functional Specification](./skaldoria-presentation/docs/FUNCTIONAL_SPECIFICATION.md)**: Formal requirements and system architecture.
-* 📐 **[ADR-001: Companion Server Architecture](./skaldoria-presentation/docs/adr/001-companion-server-architecture.md)**: Technical evaluation of
+* 📋 **[Functional Specification](./apps/presentation/docs/FUNCTIONAL_SPECIFICATION.md)**: Formal requirements and system architecture.
+* 📐 **[ADR-001: Companion Server Architecture](./apps/presentation/docs/adr/001-companion-server-architecture.md)**: Technical evaluation of
   native sockets vs Ktor and HTTP/1.1 vs HTTP/2.
 * 🚀 **[Changelog](./CHANGELOG.md)**: Release history and version updates.
-* 📐 **[ADR-002: Diagram Geometry Architecture](./skaldoria-shared-ui/docs/adr/002-diagram-geometry-architecture.md)**: How diagram layout is
+* 📐 **[ADR-002: Diagram Geometry Architecture](./core/ui/docs/adr/002-diagram-geometry-architecture.md)**: How diagram layout is
   separated from drawing.
-* 🔍 **[Ktor vs. hand-rolled sockets](./skaldoria-presentation/docs/KTOR_MIGRATION_TRADEOFFS.md)**: Measured evaluation of replacing the
+* 🔍 **[Ktor vs. hand-rolled sockets](./apps/presentation/docs/KTOR_MIGRATION_TRADEOFFS.md)**: Measured evaluation of replacing the
   companion server, and why it stayed.
-* 🖼️ **[Rendering status](./skaldoria-presentation/docs/RENDERING_STATUS.md)**: What has been visually verified, with the headless render
+* 🖼️ **[Rendering status](./apps/presentation/docs/RENDERING_STATUS.md)**: What has been visually verified, with the headless render
   harness that proves it.
-* 🧭 **[Quality Baseline](./skaldoria-presentation/docs/QUALITY_BASELINE.md)**: The invariants this codebase holds, the reasoning behind the
+* 🧭 **[Quality Baseline](./apps/presentation/docs/QUALITY_BASELINE.md)**: The invariants this codebase holds, the reasoning behind the
   non-obvious ones, and the test guarding each.
-* 🧩 **[Markdown unification plan](./skaldoria-markdown/docs/MARKDOWN_UNIFICATION_PLAN.md)**: How one grammar came to serve four
+* 🧩 **[Markdown unification plan](./core/markdown/docs/MARKDOWN_UNIFICATION_PLAN.md)**: How one grammar came to serve four
   applications — which rules are shared, which are deliberately not, and the duplicates each phase removed.
-* 📄 **[Skaldoria CV roadmap](./skaldoria-cv/docs/ROADMAP.md)** and **[requirements](./skaldoria-cv/docs/REQUIREMENTS.md)**: Delivery order and
+* 📄 **[Skaldoria CV roadmap](./apps/cv/docs/ROADMAP.md)** and **[requirements](./apps/cv/docs/REQUIREMENTS.md)**: Delivery order and
   the functional/non-functional specification behind the CV authoring workflow.
-* ✍️ **[Skaldoria Writer requirements](./skaldoria-writer/docs/REQUIREMENTS.md)**: The distraction-free Markdown editor's specification.
+* ✍️ **[Skaldoria Writer requirements](./apps/writer/docs/REQUIREMENTS.md)**: The distraction-free Markdown editor's specification.
 
 ---
 

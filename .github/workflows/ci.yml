@@ -49,13 +49,13 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      # JDK 17 is the floor stated in CONTRIBUTING.md; the build is written against it, so the
-      # runner should not silently verify on a newer one.
-      - name: Set up JDK 17
+      # JDK 25 is the floor stated in CONTRIBUTING.md; the build is written against it, so the
+      # runner should not silently verify on a different version.
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       # Caches ~/.gradle between runs and validates the wrapper JAR's checksum. Gradle 9.6.1
       # comes from gradle/wrapper/gradle-wrapper.properties — never a system Gradle.
@@ -76,15 +76,15 @@ jobs:
       # accident of environment.
       - name: Run all test suites
         if: github.event.inputs.render_tests != 'xvfb'
-        run: ./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:test :skaldoria-shared-ui:desktopTest :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest --no-daemon -PskipRenderTests
+        run: ./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest :skaldoria-shared-ui:desktopTest :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest --no-daemon -PskipRenderTests
 
       - name: Run all test suites (with a virtual display)
         if: github.event.inputs.render_tests == 'xvfb'
-        run: xvfb-run --auto-servernum ./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:test :skaldoria-shared-ui:desktopTest :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest --no-daemon
+        run: xvfb-run --auto-servernum ./gradlew :skaldoria-presentation:desktopTest :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest :skaldoria-shared-ui:desktopTest :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest --no-daemon
 
       # Fix the cause, do not suppress it (CONTRIBUTING.md section 10).
       - name: Compile with warnings as errors
-        run: ./gradlew :skaldoria-presentation:compileKotlinDesktop :skaldoria-presentation:compileTestKotlinDesktop :skaldoria-shared-ui:compileKotlinDesktop :skaldoria-shared-ui:compileTestKotlinDesktop :skaldoria-writer:compileKotlinDesktop :skaldoria-writer:compileTestKotlinDesktop :skaldoria-canvas:compileKotlinDesktop :skaldoria-canvas:compileTestKotlinDesktop -PwarningsAsErrors --no-daemon
+        run: ./gradlew :skaldoria-presentation:compileKotlinDesktop :skaldoria-presentation:compileTestKotlinDesktop :skaldoria-markdown:compileKotlinJvm :skaldoria-markdown:compileKotlinWasmJs :skaldoria-shared-ui:compileKotlinDesktop :skaldoria-shared-ui:compileTestKotlinDesktop :skaldoria-shared-ui:compileKotlinWasmJs :skaldoria-shared-ui:compileTestKotlinWasmJs :skaldoria-writer:compileKotlinDesktop :skaldoria-writer:compileTestKotlinDesktop :skaldoria-canvas:compileKotlinDesktop :skaldoria-canvas:compileTestKotlinDesktop -PwarningsAsErrors --no-daemon
 
       # Without this a red run says only "desktopTest FAILED"; the HTML/XML reports say which
       # case, and they are gone with the runner.
@@ -94,15 +94,15 @@ jobs:
         with:
           name: test-reports
           path: |
-            skaldoria-presentation/build/reports/tests/
-            skaldoria-presentation/build/test-results/
-            skaldoria-markdown/build/reports/tests/
-            skaldoria-markdown/build/test-results/
-            skaldoria-shared-ui/build/reports/tests/
-            skaldoria-shared-ui/build/test-results/
-            skaldoria-writer/build/reports/tests/
-            skaldoria-writer/build/test-results/
-            skaldoria-canvas/build/reports/tests/
-            skaldoria-canvas/build/test-results/
+            apps/presentation/build/reports/tests/
+            apps/presentation/build/test-results/
+            core/markdown/build/reports/tests/
+            core/markdown/build/test-results/
+            core/ui/build/reports/tests/
+            core/ui/build/test-results/
+            apps/writer/build/reports/tests/
+            apps/writer/build/test-results/
+            apps/canvas/build/reports/tests/
+            apps/canvas/build/test-results/
           if-no-files-found: ignore
           retention-days: 7
