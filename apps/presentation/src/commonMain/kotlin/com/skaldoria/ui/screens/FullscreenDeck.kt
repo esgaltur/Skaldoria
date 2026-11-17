@@ -34,7 +34,7 @@ import com.skaldoria.core.presentation.HudVisibility
 import com.skaldoria.core.presentation.SlideNumberEntry
 import com.skaldoria.core.presentation.TransitionResolver
 import com.skaldoria.markdown.models.SlideTransition
-import com.skaldoria.state.PresentationState
+import com.skaldoria.state.DeckSession
 import com.skaldoria.ui.DeckKeyHandler
 import com.skaldoria.ui.components.*
 import kotlinx.coroutines.delay
@@ -72,7 +72,7 @@ private fun transitionSpecFor(transition: SlideTransition): ContentTransform {
 
 @Composable
 fun FullscreenDeck(
-    state: PresentationState,
+    state: DeckSession,
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }

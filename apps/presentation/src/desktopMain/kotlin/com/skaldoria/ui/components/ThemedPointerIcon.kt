@@ -104,7 +104,15 @@ object ThemedPointerIcon {
  * pointer, so switching between them costs nothing.
  */
 @Composable
-fun rememberThemedPointerIcon(theme: PresentationTheme): PointerIcon? {
+actual fun rememberThemedPointerIcon(theme: PresentationTheme): PointerIcon? {
     val colors = remember(theme.background) { PointerContrast.forTheme(theme) }
     return remember(colors) { ThemedPointerIcon.create(colors) }
+}
+
+@Composable
+actual fun rememberBlankPointerIcon(): PointerIcon = remember {
+    val image = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
+    val cursor = Toolkit.getDefaultToolkit()
+        .createCustomCursor(image, Point(0, 0), "blankLaserCursor")
+    PointerIcon(cursor)
 }

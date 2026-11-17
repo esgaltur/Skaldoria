@@ -16,6 +16,7 @@ val modules = linkedMapOf(
     "skaldoria-shared-ui" to "core/ui",
     "skaldoria-cv-core" to "core/cv",
     "skaldoria-presentation" to "apps/presentation",
+    "skaldoria-web" to "apps/web",
     "skaldoria-writer" to "apps/writer",
     "skaldoria-canvas" to "apps/canvas",
     "skaldoria-cv" to "apps/cv",

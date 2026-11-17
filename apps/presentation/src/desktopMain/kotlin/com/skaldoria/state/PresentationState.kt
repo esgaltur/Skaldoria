@@ -55,7 +55,7 @@ class PresentationState(
     private val preferences: PreferencesRepository = DefaultPreferencesRepository,
     private val htmlExporter: HtmlDeckExporter = DefaultHtmlDeckExporter,
     private val printableHtml: PrintableHtmlRenderer = DefaultPrintableHtmlRenderer
-) : DeckControl, PrintableDeckSource {
+) : DeckSession, DeckControl, PrintableDeckSource {
     private val scope = CoroutineScope(backgroundContext)
 
     /**
@@ -163,23 +163,23 @@ class PresentationState(
     var isPresenterModeActive by mutableStateOf(false)
 
     /** Slide search. Opened per window — see [SurfaceOverlay]. */
-    val commandPalette = SurfaceOverlay()
+    override val commandPalette = SurfaceOverlay()
 
     var showWelcome by mutableStateOf(true)
 
-    var isLaserPointerActive by mutableStateOf(false)
+    override var isLaserPointerActive by mutableStateOf(false)
 
-    var isPenDrawingActive by mutableStateOf(false)
+    override var isPenDrawingActive by mutableStateOf(false)
 
-    var isMagnifierActive by mutableStateOf(false)
+    override var isMagnifierActive by mutableStateOf(false)
         private set
 
-    var magnifierZoom by mutableStateOf(MagnifierZoom.DEFAULT)
+    override var magnifierZoom by mutableStateOf(MagnifierZoom.DEFAULT)
         private set
 
-    var currentPenColor by mutableStateOf(Color(0xFFFF1744))
+    override var currentPenColor by mutableStateOf(Color(0xFFFF1744))
 
-    var transition by mutableStateOf(SlideTransition.FADE)
+    override var transition by mutableStateOf(SlideTransition.FADE)
         private set
 
     var currentFilePath by mutableStateOf<String?>(null)
@@ -188,7 +188,7 @@ class PresentationState(
     override var isBlackoutActive by mutableStateOf(false)
     override var isWhiteoutActive by mutableStateOf(false)
     /** Every slide at once. Opened per window, so it never reaches the projector by accident. */
-    val gridOverview = SurfaceOverlay()
+    override val gridOverview = SurfaceOverlay()
     var isRemoteServerRunning by mutableStateOf(false)
     // DED-5: the pairing dialog reads the tokenised URL straight from the server (SEC-2),
     // so this only exists to show "running at …" in the UI. It deliberately holds the
@@ -279,7 +279,7 @@ class PresentationState(
      * the available list — locking the corporate theme while it is active — restarts from the
      * beginning instead of sticking.
      */
-    fun cycleTheme() {
+    override fun cycleTheme() {
         val themes = availableThemes
         if (themes.isEmpty()) return
         val position = themes.indexOfFirst { it.id == currentTheme.id }
@@ -301,7 +301,7 @@ class PresentationState(
     fun closeParkingLotDrawer() { isParkingLotDrawerOpen = false }
     fun openUnlockThemeDialog() { isUnlockThemeDialogOpen = true }
     fun closeUnlockThemeDialog() { isUnlockThemeDialogOpen = false }
-    fun exitFullscreen() { isFullscreen = false }
+    override fun exitFullscreen() { isFullscreen = false }
     fun closePresenterMode() { isPresenterModeActive = false }
     fun togglePerSlideEditorMode() { isPerSlideEditorMode = !isPerSlideEditorMode }
     fun toggleFollowCaret() { isFollowCaretEnabled = !isFollowCaretEnabled }
@@ -369,7 +369,7 @@ class PresentationState(
     /** F-11: per-slide pen strokes, with their own lifetime. */
     private val annotationLayer = AnnotationLayer()
 
-    val currentSlideStrokes: List<AnnotationStroke>
+    override val currentSlideStrokes: List<AnnotationStroke>
         get() = annotationLayer.strokesFor(currentSlideIndex)
 
     var editorFontSize by mutableStateOf(14)
@@ -669,9 +669,9 @@ class PresentationState(
      * can be persisted — a speaker who pins the toolbar should not have to pin it again on
      * the next launch, which is the DED-2 defect this setting would otherwise repeat.
      */
-    var hudVisibility by mutableStateOf(HudVisibility.DEFAULT)
+    override var hudVisibility by mutableStateOf(HudVisibility.DEFAULT)
 
-    fun cycleHudVisibility() {
+    override fun cycleHudVisibility() {
         hudVisibility = hudVisibility.next()
         persistUiPreferences()
     }
@@ -889,7 +889,7 @@ class PresentationState(
             if (file.isDirectory) file else file.parentFile
         }
 
-    val currentSlide: Slide?
+    override val currentSlide: Slide?
         get() = slides.getOrNull(currentSlideIndex)
 
     val nextSlide: Slide?
@@ -900,9 +900,9 @@ class PresentationState(
 
     fun updateMarkdown(newMarkdown: String) = deck.replaceAll(newMarkdown)
 
-    val hasNext: Boolean get() = navigator.hasNext
+    override val hasNext: Boolean get() = navigator.hasNext
 
-    val hasPrev: Boolean get() = navigator.hasPrevious
+    override val hasPrev: Boolean get() = navigator.hasPrevious
 
     override fun nextSlide() {
         if (!navigator.next()) return
@@ -932,8 +932,8 @@ class PresentationState(
         revealCurrentSlideInEditor()
     }
 
-    fun next() = nextSlide()
-    fun prev() = previousSlide()
+    override fun next() = nextSlide()
+    override fun prev() = previousSlide()
 
     /**
      * DED-3: delegates to [com.skaldoria.project.DeckProjectManager.addNewSlideFile] rather
@@ -972,16 +972,16 @@ class PresentationState(
         revealCurrentSlideInEditor()
     }
 
-    fun addStroke(stroke: AnnotationStroke) = annotationLayer.add(currentSlideIndex, stroke)
+    override fun addStroke(stroke: AnnotationStroke) = annotationLayer.add(currentSlideIndex, stroke)
 
-    fun undoStroke() = annotationLayer.undo(currentSlideIndex)
+    override fun undoStroke() = annotationLayer.undo(currentSlideIndex)
 
-    fun toggleLaserPointer() {
+    override fun toggleLaserPointer() {
         isLaserPointerActive = !isLaserPointerActive
         if (isLaserPointerActive) isPenDrawingActive = false
     }
 
-    fun togglePenDrawing() {
+    override fun togglePenDrawing() {
         isPenDrawingActive = !isPenDrawingActive
         if (isPenDrawingActive) {
             isLaserPointerActive = false
@@ -991,16 +991,16 @@ class PresentationState(
 
     // The lens and the pen both own the pointer, so only one of them can be on. The laser
     // can stay: its dot is drawn on top of the magnified slide.
-    fun toggleMagnifier() {
+    override fun toggleMagnifier() {
         isMagnifierActive = !isMagnifierActive
         if (isMagnifierActive) isPenDrawingActive = false
     }
 
-    fun zoomMagnifierBy(steps: Int) {
+    override fun zoomMagnifierBy(steps: Int) {
         magnifierZoom = MagnifierZoom.step(magnifierZoom, steps)
     }
 
-    fun clearAnnotations() = annotationLayer.clear(currentSlideIndex)
+    override fun clearAnnotations() = annotationLayer.clear(currentSlideIndex)
 
     fun openFile() {
         // Routes through openPath so a manifest opens as a project rather than as its own
@@ -1121,10 +1121,10 @@ class PresentationState(
     // the SEC-5 invariants now live with the data they constrain.
     // ------------------------------------------------------------------
 
-    fun recordVote(slideIndex: Int, optionIndex: Int, voterKey: String? = null) =
+    override fun recordVote(slideIndex: Int, optionIndex: Int, voterKey: String?) =
         audience.recordVote(slideIndex, optionIndex, voterKey)
 
-    fun getVotesForSlide(slideIndex: Int): Map<Int, Int> = audience.votesForSlide(slideIndex)
+    override fun getVotesForSlide(slideIndex: Int): Map<Int, Int> = audience.votesForSlide(slideIndex)
 
     fun markQuestionAnswered(questionId: String) = audience.markAnswered(questionId)
 

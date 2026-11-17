@@ -43,9 +43,13 @@ class KotlinMultiplatformConventionPlugin : Plugin<Project> {
  *   still exercises the JavaScript RegExp engine that `Regex` delegates to on this target.
  */
 @OptIn(ExperimentalWasmDsl::class)
-fun KotlinMultiplatformExtension.wasmBrowser(nodeTests: Boolean = false) {
+fun KotlinMultiplatformExtension.wasmBrowser(
+    nodeTests: Boolean = false,
+    executable: Boolean = false
+) {
     wasmJs {
         browser()
         if (nodeTests) nodejs()
+        if (executable) binaries.executable()
     }
 }

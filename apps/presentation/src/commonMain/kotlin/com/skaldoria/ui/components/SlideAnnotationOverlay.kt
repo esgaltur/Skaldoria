@@ -15,32 +15,23 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import com.skaldoria.core.models.AnnotationStroke
-import com.skaldoria.state.PresentationState
-import java.awt.Point
-import java.awt.Toolkit
-import java.awt.image.BufferedImage
+import com.skaldoria.state.DeckSession
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SlideAnnotationOverlay(
-    state: PresentationState,
+    state: DeckSession,
     modifier: Modifier = Modifier
 ) {
     var currentLaserPos by remember { mutableStateOf(Offset.Unspecified) }
     var activeStrokePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
 
-    // A fully transparent cursor so only the rendered laser dot is visible.
-    val blankCursor = remember {
-        val image = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
-        val cursor = Toolkit.getDefaultToolkit()
-            .createCustomCursor(image, Point(0, 0), "blankLaserCursor")
-        PointerIcon(cursor)
-    }
+    // A fully transparent cursor on desktop so only the rendered laser dot is visible.
+    val blankCursor = rememberBlankPointerIcon()
 
     Box(
         modifier = modifier

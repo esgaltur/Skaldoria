@@ -16,28 +16,23 @@ Desktop apps must keep working unchanged. Accounts/sign-in (backend + DB) are a 
 | 1. `:skaldoria-markdown` → KMP (`jvm` + `wasmJs`) | ✅ done, tests green on both |
 | 1b. New folder layout (`core/`, `apps/`) + `build-logic/` conventions | ✅ done |
 | 2. `:skaldoria-shared-ui` → `commonMain` + `wasmJs` | ✅ done, compiles clean on both |
-| 3. Split `:skaldoria-presentation` into common rendering + desktop shell | ⏳ next (largest) |
-| 4. New `apps/web` (`wasmJs` browser viewer) | ⏳ todo |
+| 3. Split `:skaldoria-presentation` into common rendering + desktop shell | ✅ done, compiles clean on both |
+| 4. New `apps/web` (`:skaldoria-web` `wasmJs` browser viewer + Playwright verification) | ✅ done, verified in Chromium |
 | 5. Browser editing, `localStorage` drafts | optional |
 | 6. Accounts: small Ktor server + DB + OAuth | later |
 
 ### ✅ Verification command
 
-All suites (including `CanvasLoadAndUndoTest` and `:skaldoria-shared-ui` WasmJs compilation) pass on Java 25:
+All suites (including `WasmWebDeckBrowserTest` in headless Chromium, `CanvasLoadAndUndoTest`, and all `wasmJs` targets) pass on Java 25:
 
 ```powershell
-.\gradlew.bat :skaldoria-presentation:desktopTest :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest `
+.\gradlew.bat :skaldoria-presentation:desktopTest :skaldoria-presentation:compileKotlinWasmJs :skaldoria-presentation:compileTestKotlinWasmJs `
+  :skaldoria-web:wasmJsBrowserDistribution `
+  :skaldoria-markdown:jvmTest :skaldoria-markdown:wasmJsNodeTest `
   :skaldoria-shared-ui:desktopTest :skaldoria-shared-ui:compileKotlinWasmJs :skaldoria-shared-ui:compileTestKotlinWasmJs `
   :skaldoria-writer:desktopTest :skaldoria-canvas:desktopTest `
-  :skaldoria-cv-core:test :skaldoria-cv:desktopTest -PwarningsAsErrors -PskipBrowserTests --continue
+  :skaldoria-cv-core:test :skaldoria-cv:desktopTest -PwarningsAsErrors --continue
 ```
-
-### ⚠️ Uncommitted work in the tree
-
-Before this migration started, the tree already held ~50 uncommitted changes dated 2026-11-15, for
-example `SlideshowHtml.kt`, the `DeckExporter` rewrite, `hasAuthoredTitle`, and layout changes. They
-were **kept and moved with their files**, not reverted. Nothing from either batch is committed yet. When
-committing, separate the migration from that earlier work if possible.
 
 ## What was done
 

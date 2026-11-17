@@ -4,7 +4,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import com.skaldoria.core.command.AppCommands
 import com.skaldoria.core.command.CommandScope
 import com.skaldoria.core.presentation.DeckSurface
-import com.skaldoria.state.PresentationState
+import com.skaldoria.state.DeckSession
 
 /**
  * What a `DECK`-scope key does, in one place.
@@ -30,7 +30,7 @@ object DeckKeyHandler {
      * @param onEscape how this window unwinds. Not called for anything else.
      * @return true when the event was consumed, for `onKeyEvent`'s contract.
      */
-    fun handle(event: KeyEvent, state: PresentationState, surface: DeckSurface, onEscape: () -> Unit): Boolean {
+    fun handle(event: KeyEvent, state: DeckSession, surface: DeckSurface, onEscape: () -> Unit): Boolean {
         when (KeyBindings.resolve(event, CommandScope.DECK)) {
             AppCommands.NEXT_SLIDE -> state.next()
             AppCommands.PREVIOUS_SLIDE -> state.prev()

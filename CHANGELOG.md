@@ -7,19 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **WebAssembly browser presentation viewer (`:skaldoria-web` in `apps/web`).** Compiles the shared
+  Compose Multiplatform slide surface, all 11 slide layouts, HUD controls, command palette, grid
+  overview, magnifier, and pen/laser annotations to a static `wasmJs` browser bundle
+  (`:skaldoria-web:wasmJsBrowserDistribution`), supporting `?deck=<url>` remote Markdown loading,
+  drag-and-drop `.md` files, and `#slide=N` deep links, verified end-to-end in headless Chromium via
+  Playwright (`WasmWebDeckBrowserTest`).
+
 ### Changed
 - **Upgraded the build toolchain and runtime to Java 25.** All Gradle convention plugins, the
   Gradle daemon JVM toolchain (`gradle/gradle-daemon-jvm.properties`), IDE project settings, and CI
   workflows now target JDK 25, with `--enable-native-access=ALL-UNNAMED` configured for Skiko
   native library loading under JEP 472.
 - **Upgraded to Kotlin 2.4.0-RC1 and Compose Multiplatform 1.11.0-beta02 with `wasmJs` browser
-  targets for core modules.** `:skaldoria-markdown` (`core/markdown`) and `:skaldoria-shared-ui`
-  (`core/ui`) now compile for both Desktop JVM and WebAssembly (`wasmJs`). Shared UI components,
-  themes, code/math/table/diagram renderers, and Gantt scheduling (`kotlinx.datetime`) live in
-  `commonMain` and `commonTest`.
+  targets across core and presentation modules.** `:skaldoria-markdown` (`core/markdown`),
+  `:skaldoria-shared-ui` (`core/ui`), and `:skaldoria-presentation` (`apps/presentation`) now
+  compile for both Desktop JVM and WebAssembly (`wasmJs`). Shared UI components, themes,
+  code/math/table/diagram renderers, Gantt scheduling (`kotlinx.datetime`), slide layouts,
+  `FullscreenDeck`, and `DeckSession` / `DeckViewerState` live in `commonMain` and `commonTest`.
 - **Reorganised the repository into `core/`, `apps/`, and `build-logic/`.** Shared libraries live
   under `core/markdown`, `core/ui`, and `core/cv`; applications live under `apps/presentation`,
-  `apps/writer`, `apps/canvas`, and `apps/cv`; shared Gradle convention plugins live in
+  `apps/web`, `apps/writer`, `apps/canvas`, and `apps/cv`; shared Gradle convention plugins live in
   `build-logic/`.
 
 ### Fixed

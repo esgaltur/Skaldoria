@@ -102,8 +102,12 @@ object QrCodeGenerator {
      * Encodes a string into a QR Code Matrix.
      */
     fun encode(text: String, ecLevel: ErrorCorrection = ErrorCorrection.M): QrMatrix {
-        val rawBytes = text.toByteArray(Charsets.ISO_8859_1.takeIf { isIso88591(text) } ?: Charsets.UTF_8)
         val isUtf8 = !isIso88591(text)
+        val rawBytes = if (isUtf8) {
+            text.encodeToByteArray()
+        } else {
+            ByteArray(text.length) { text[it].code.toByte() }
+        }
 
         // Select the smallest version that can hold the data
         val spec = VERSION_SPECS_LEVEL_M.firstOrNull {

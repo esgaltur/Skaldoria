@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.skaldoria.state.PresentationState
+import com.skaldoria.state.DeckSession
 
 const val SLIDE_GRID_OVERVIEW_TAG = "SlideGridOverview"
 
@@ -38,7 +38,7 @@ const val SLIDE_GRID_OVERVIEW_TAG = "SlideGridOverview"
  */
 @Composable
 fun SlideGridOverviewDialog(
-    state: PresentationState,
+    state: DeckSession,
     onDismiss: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }

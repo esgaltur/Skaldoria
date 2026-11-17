@@ -26,8 +26,10 @@ object TypingKeyGuard {
         !isCtrl && !isAlt && !isMeta && (key == Key.Spacebar || isPrintable(codePoint))
 
     private fun isPrintable(codePoint: Int): Boolean =
-        codePoint > 0 && codePoint != UNDEFINED_CHAR &&
-            Character.isDefined(codePoint) && !Character.isISOControl(codePoint)
+        codePoint in 0x20..0x10FFFF &&
+            codePoint != UNDEFINED_CHAR &&
+            codePoint !in 0x7F..0x9F &&
+            codePoint !in 0xF700..0xF8FF
 }
 
 /**

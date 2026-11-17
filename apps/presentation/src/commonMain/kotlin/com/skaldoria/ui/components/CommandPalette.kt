@@ -25,11 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skaldoria.core.search.SlideSearch
-import com.skaldoria.state.PresentationState
+import com.skaldoria.state.DeckSession
 
 @Composable
 fun CommandPalette(
-    state: PresentationState,
+    state: DeckSession,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {

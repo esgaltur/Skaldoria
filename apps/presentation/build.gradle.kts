@@ -1,5 +1,6 @@
 import com.skaldoria.buildlogic.desktopApplication
 import com.skaldoria.buildlogic.registerBuildInfo
+import com.skaldoria.buildlogic.wasmBrowser
 
 plugins {
     id("skaldoria.desktop.application")
@@ -13,20 +14,30 @@ val generateBuildInfo = registerBuildInfo("com.skaldoria")
 
 kotlin {
     jvm("desktop")
+    wasmBrowser()
 
     sourceSets {
-        getByName("desktopMain") {
+        commonMain {
             kotlin.srcDir(generateBuildInfo)
 
             dependencies {
                 implementation(project(":skaldoria-markdown"))
                 implementation(project(":skaldoria-shared-ui"))
 
-                implementation(compose.desktop.currentOs)
                 implementation(libs.compose.material3)
                 implementation(libs.compose.material.icons.extended)
                 implementation(libs.compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+
+        getByName("desktopMain") {
+            dependencies {
+                implementation(compose.desktop.currentOs)
                 implementation(libs.kotlinx.coroutines.swing)
             }
         }
@@ -65,6 +76,8 @@ tasks.withType<Test>().configureEach {
     // machines can stand them down explicitly; they are then reported as skipped, not passed.
     if (providers.gradleProperty("skipBrowserTests").isPresent) {
         systemProperty("skaldoria.skipBrowserTests", "true")
+    } else {
+        dependsOn(":skaldoria-web:wasmJsBrowserDistribution")
     }
 }
 
