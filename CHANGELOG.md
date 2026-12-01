@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
 ### Added
+- **The whole suite runs in the browser.** Studio, Writer, Canvas and CV share one page with an
+  app switcher. Drafts persist in browser storage across switching apps and reloading. Canvas
+  compilation and CV PDF generation run off the UI thread in an Offthread Wasm worker.
+- **Phone companion relay for the browser suite.** A small same-origin relay
+  (`services/relay`) carries phone remotes, polls, questions and reactions.
+  `scripts/deploy-web.ps1` deploys the suite and the relay together, checks the relay's health,
+  and rolls back automatically if the new release does not come up.
+- **CV: Professional ATS template** for business, operations and service roles, now the default.
+  The role is set prominently, with the company and dates on a quieter line below
+  (`### Role — Company | dates`).
+- **CV: roles within an entry.** A level-four heading (`####`) under an entry marks each role,
+  so promotions at one employer read as a single entry.
+- **One folder for results.** `./gradlew collectResults` builds every application and places it
+  in `dist/`: the desktop apps, ready to run, under `dist/apps`, and the browser suite under
+  `dist/web`.
 - **WebAssembly browser presentation viewer (`:skaldoria-web` in `apps/web`).** Compiles the shared
   Compose Multiplatform slide surface, all 11 slide layouts, HUD controls, command palette, grid
   overview, magnifier, and pen/laser annotations to a static `wasmJs` browser bundle
@@ -36,8 +53,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under `core/markdown`, `core/ui`, and `core/cv`; applications live under `apps/presentation`,
   `apps/web`, `apps/writer`, `apps/canvas`, and `apps/cv`; shared Gradle convention plugins live in
   `build-logic/`.
+- **Writer, Canvas and CV moved to shared code.** Their UI and the CV engine live in `commonMain`
+  with `wasmJs` targets, alongside the new shared modules `core/canvas` (the canvas model and
+  its exporters), `core/platform` (file access) and `core/work` (background jobs).
 
 ### Fixed
+- **CV: bold text inside a line printed as regular in the PDF.** Inline bold, such as a bold label
+  at the start of a skills line, is now drawn bold.
+- **CV: page breaks stranded headings and wasted space.** An entry heading or role could end a
+  page alone, and a section that did not fit was moved whole, leaving half a page empty. Headings
+  now stay with their first item, and a group splits only when at least two items fall on each
+  side of the break.
 - **Slides silently dropped content their layout did not expect.** Each layout drew only the
   element kinds it was built for and skipped the rest: two code blocks with no prose rendered
   as an empty slide, an image beside a quote vanished, `layout: code` hid every paragraph, and a
