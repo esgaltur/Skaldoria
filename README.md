@@ -229,8 +229,8 @@ Phone remotes, polls, questions, and reactions use the small same-origin relay o
 ```
 
 See [Browser suite architecture, prerequisites, and deployment](docs/WEB_SUITE.md) for the local
-Offthread source dependency, browser file support, and relay setup. The static output is
-`apps/web/build/dist/wasmJs/productionExecutable`; serve `.wasm` as `application/wasm`.
+Offthread source dependency, browser file support, and relay setup. `./gradlew collectResults`
+puts the static output in `dist/web`; serve `.wasm` as `application/wasm`.
 
 ### Running Unit Tests
 
@@ -255,9 +255,12 @@ minutes cost money and a per-commit trigger spends them whether or not anyone wa
 
 ### Packaging Standalone Native Executable
 
+All results land in one folder, `dist/`; the `build/` folders are scratch space and safe to delete.
+
 ```bash
-./gradlew :skaldoria-presentation:createDistributable
-# Output directory: apps/presentation/build/compose/binaries/main/app/Skaldoria/Skaldoria.exe
+./gradlew collectResults
+# dist/apps/Skaldoria, SkaldoriaWriter, SkaldoriaCanvas, SkaldoriaCV: ready to run, no install
+# dist/web: the browser suite, ready to upload
 ```
 
 ### Cutting a Local Release

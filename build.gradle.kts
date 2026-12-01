@@ -27,6 +27,43 @@ providers.gradleProperty("releaseBuildRoot").orNull?.let { relativeRoot ->
     }
 }
 
+/** Each desktop module and the folder name its distributable is packaged under. */
+val desktopApplications = mapOf(
+    "skaldoria-presentation" to "Skaldoria",
+    "skaldoria-writer" to "SkaldoriaWriter",
+    "skaldoria-canvas" to "SkaldoriaCanvas",
+    "skaldoria-cv" to "SkaldoriaCV"
+)
+
+/**
+ * `dist/` is the one folder that holds results; every `build/` folder is Gradle's scratch space.
+ *
+ * Builds every application and syncs it into `dist/`: the desktop apps, ready to run, under
+ * `apps/`, and the browser suite under `web/`. Those two folders are synced rather than copied,
+ * so they hold exactly the latest build and nothing stale. Everything else in `dist/` is left
+ * alone: the installers the release scripts write to `dist/windows` and `dist/linux`, and any
+ * file put there by hand.
+ */
+tasks.register<Sync>("collectResults") {
+    group = "distribution"
+    description = "Builds every application and collects the results in dist/."
+    desktopApplications.forEach { (module, packageName) ->
+        dependsOn(":$module:createDistributable")
+        from(project(":$module").layout.buildDirectory.dir("compose/binaries/main/app/$packageName")) {
+            into("apps/$packageName")
+        }
+    }
+    dependsOn(":skaldoria-web:wasmJsBrowserDistribution")
+    from(project(":skaldoria-web").layout.buildDirectory.dir("dist/wasmJs/productionExecutable")) {
+        into("web")
+    }
+    into(layout.projectDirectory.dir("dist"))
+    preserve {
+        include("**")
+        exclude("apps/**", "web/**")
+    }
+}
+
 /** Makes the authoritative version available to local release scripts. */
 tasks.register("printVersion") {
     group = "help"
