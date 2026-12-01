@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Compose mounts into a dedicated `#skaldoria-root` container so these overlays stay intact.
 
 ### Changed
+- **Canvas: the dot grid is drawn with analytic anti-aliasing.** One shader computes each
+  pixel's exact coverage of the nearest dot, so dots stay smooth at every zoom, hold still while
+  panning, and fade in as you zoom out instead of popping. It replaces one draw call per dot,
+  which reached thousands per frame when zoomed out.
 - **Upgraded the build toolchain and runtime to Java 25.** All Gradle convention plugins, the
   Gradle daemon JVM toolchain (`gradle/gradle-daemon-jvm.properties`), IDE project settings, and CI
   workflows now target JDK 25, with `--enable-native-access=ALL-UNNAMED` configured for Skiko
@@ -58,6 +62,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its exporters), `core/platform` (file access) and `core/work` (background jobs).
 
 ### Fixed
+- **Presentation windows piled up and outlived the talk.** Starting Presenter View again, or
+  choosing Audience window, opened another stage window each time, and every print opened a new
+  tab. The browser suite now keeps one window per purpose, brings it to the front when asked
+  again, and closes the stage when Presenter View ends and every window when the page reloads
+  or closes. The suite bar's button shows whether the audience window is open and closes it.
+  On the desktop, leaving the speaker console or the deck now ends the talk and closes both.
+- **The browser build compiled against an older Compose than it ran on.** Material 3 brings
+  Compose 1.9.1, and only the desktop build was lifted to 1.11.1, so the browser libraries were
+  compiled against 1.9.1 but ran on 1.11.1. Any API that changed in between failed to link only
+  when a page reached it. Every module now compiles against the Compose it runs on.
 - **CV: bold text inside a line printed as regular in the PDF.** Inline bold, such as a bold label
   at the start of a skills line, is now drawn bold.
 - **CV: page breaks stranded headings and wasted space.** An entry heading or role could end a
