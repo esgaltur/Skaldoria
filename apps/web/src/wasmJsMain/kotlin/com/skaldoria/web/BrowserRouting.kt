@@ -1,0 +1,40 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+package com.skaldoria.web
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+enum class SuiteTool(val path: String) { Studio("studio"), Writer("writer"), Canvas("canvas"), Cv("cv") }
+
+/** Hash routing works on static hosts without server-side route rewrites. */
+class BrowserRouting {
+    var tool by mutableStateOf(parseTool(locationHash()))
+        private set
+    fun install() = installRouting { tool = parseTool(it) }
+    fun dispose() = uninstallRouting()
+    fun navigate(tool: SuiteTool) = navigateRoute(tool.path)
+    private fun parseTool(hash: String): SuiteTool = SuiteTool.entries.firstOrNull {
+        hash.removePrefix("#/").substringBefore('&').substringBefore('/') == it.path
+    } ?: SuiteTool.Studio
+}
+
+internal fun locationHash(): String = js("window.location.hash || ''")
+internal fun queryValue(name: String): String = js("new URLSearchParams(window.location.search).get(name) || ''")
+internal fun updateSlideHash(index: Int): Unit = js("""{
+    const hash = window.location.hash || '#/studio';
+    const route = hash.startsWith('#/') ? hash.split('&')[0] : '#/studio';
+    history.replaceState(null,'',route + '&slide=' + (index+1));
+}""")
+private fun navigateRoute(path: String): Unit = js("{ window.location.hash = '#/' + path; }")
+private fun installRouting(changed: (String) -> Unit): Unit = js("""{
+    window.__skaldoriaRouteChanged = () => changed(window.location.hash);
+    window.addEventListener('hashchange',window.__skaldoriaRouteChanged);
+}""")
+private fun uninstallRouting(): Unit = js("window.removeEventListener('hashchange',window.__skaldoriaRouteChanged)")
+internal fun routeChrome(tool: String, hidden: Boolean): Unit = js("""{
+    document.body.setAttribute('data-tool',tool); document.body.classList.toggle('presenting',hidden);
+    document.querySelectorAll('#suite-nav a').forEach(a => a.setAttribute('aria-current',a.dataset.tool===tool ? 'page' : 'false'));
+    document.getElementById('skaldoria-boot-loader')?.classList.add('loaded');
+}""")
+

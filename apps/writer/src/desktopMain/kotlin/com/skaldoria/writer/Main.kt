@@ -95,48 +95,6 @@ fun main() = application {
     }
 }
 
-internal fun writerWindowTitle(state: WriterState): String {
-    val name = state.currentFile?.name ?: "Untitled Document"
-    val dirtyMark = if (state.isDirty) " *" else ""
-    return "$name$dirtyMark — Skaldoria Writer"
-}
-
-internal fun WriterState.handleWindowKeyEvent(
-    event: KeyEvent,
-    onOpen: () -> Unit,
-    onSave: () -> Unit
-): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    val commandModifier = event.isCtrlPressed || event.isMetaPressed
-    return when {
-        commandModifier && event.key == Key.B && viewMode != ViewMode.Preview -> {
-            applyFormat(WriterFormat.Bold)
-            true
-        }
-        commandModifier && event.key == Key.I && viewMode != ViewMode.Preview -> {
-            applyFormat(WriterFormat.Italic)
-            true
-        }
-        commandModifier && event.key == Key.S -> {
-            onSave()
-            true
-        }
-        commandModifier && event.key == Key.O -> {
-            onOpen()
-            true
-        }
-        event.key == Key.F11 -> {
-            toggleFocusMode()
-            true
-        }
-        event.key == Key.Escape && isFocusMode -> {
-            updateFocusMode(false)
-            true
-        }
-        else -> false
-    }
-}
-
 private fun chooseMarkdownToOpen(parent: Frame?): File? {
     val dialog = FileDialog(parent, "Open Markdown", FileDialog.LOAD).apply {
         file = "*.md"

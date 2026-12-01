@@ -28,6 +28,7 @@ kotlin {
                 implementation(libs.compose.material.icons.extended)
                 implementation(libs.compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.datetime)
             }
         }
 
@@ -62,6 +63,10 @@ tasks.withType<Test>().configureEach {
     // Pin the repository root instead of depending on Gradle's implicit working-directory
     // choice, which changed when the application moved out of the root project.
     workingDir = rootProject.projectDir
+    providers.gradleProperty("webBaseUrl").orNull?.let { systemProperty("skaldoria.webBaseUrl", it) }
+    if (providers.gradleProperty("webDevelopmentTests").isPresent) {
+        systemProperty("skaldoria.webDistribution", "apps/web/build/dist/wasmJs/developmentExecutable")
+    }
 
     systemProperty(
         "skaldoria.configDir",
@@ -77,7 +82,8 @@ tasks.withType<Test>().configureEach {
     if (providers.gradleProperty("skipBrowserTests").isPresent) {
         systemProperty("skaldoria.skipBrowserTests", "true")
     } else {
-        dependsOn(":skaldoria-web:wasmJsBrowserDistribution")
+        dependsOn(if (providers.gradleProperty("webDevelopmentTests").isPresent)
+            ":skaldoria-web:wasmJsBrowserDevelopmentExecutableDistribution" else ":skaldoria-web:wasmJsBrowserDistribution")
     }
 }
 

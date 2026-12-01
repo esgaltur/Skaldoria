@@ -41,6 +41,8 @@ expect fun SlideImage(
     contentScale: ContentScale = ContentScale.Fit
 )
 
+internal expect fun preloadSlideImage(url: String, baseDir: com.skaldoria.platform.LocalFile?)
+
 @Composable
 internal fun SlideImageFailure(
     altText: String,

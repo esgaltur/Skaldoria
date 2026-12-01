@@ -17,6 +17,12 @@ import kotlin.test.assertTrue
  */
 class WasmWebDeckBrowserTest : BrowserTestBase() {
 
+    @kotlin.test.AfterTest
+    fun captureBrowserDiagnostics() {
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-last-page.png").toPath()))
+        File("build/web-last-page.txt").writeText(page.content() + "\nErrors: " + pageErrors.joinToString("\n"))
+    }
+
     private var server: HttpServer? = null
     private var baseUrl: String = ""
 
@@ -34,7 +40,8 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
     @BeforeAll
     fun startWasmStaticServer() {
-        val distDir = File("apps/web/build/dist/wasmJs/productionExecutable")
+        System.getProperty("skaldoria.webBaseUrl")?.let { baseUrl = it.trimEnd('/'); return }
+        val distDir = File(System.getProperty("skaldoria.webDistribution", "apps/web/build/dist/wasmJs/productionExecutable"))
         Assumptions.assumeTrue(
             distDir.isDirectory && File(distDir, "index.html").isFile,
             "Wasm distribution not built at ${distDir.absolutePath}"
@@ -91,6 +98,13 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
         exchange.responseBody.use { it.write(bytes) }
     }
 
+    /** Switches tools the way a user does: through the app switcher menu, which closes on choice. */
+    private fun openApp(tool: String) {
+        page.locator("#app-switcher-button").click()
+        page.locator("#app-switcher-menu a[data-tool='$tool']").click()
+        assertTrue(page.locator("#app-switcher-menu").isHidden, "The app switcher should close once $tool is chosen")
+    }
+
     @Test
     fun `wasm web deck boots in Chromium with branded metadata and navigates slides`() {
         page.setViewportSize(1280, 720)
@@ -117,7 +131,7 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
         page.evaluate("() => window.__skaldoriaStepSlide(1)")
         page.waitForFunction("() => document.body.getAttribute('data-slide-index') === '1'")
-        assertTrue(page.url().endsWith("#slide=2"), "URL hash should track the active slide: ${page.url()}")
+        assertTrue(page.url().endsWith("slide=2"), "URL hash should track the active slide: ${page.url()}")
 
         assertTrue(pageErrors.isEmpty(), "Wasm web deck produced console/page errors: $pageErrors")
     }
@@ -143,5 +157,84 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
         assertEquals("Third Wasm Slide — Skaldoria", page.title())
 
         assertTrue(pageErrors.isEmpty(), "Wasm web deck produced console/page errors: $pageErrors")
+    }
+
+    @Test
+    fun `SPA exposes every tool and retains browser drafts across navigation`() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/writer")
+        page.waitForFunction("() => document.body.dataset.tool === 'writer' && window.__skaldoriaDocuments")
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-writer.png").toPath()))
+        val initial = page.evaluate("() => window.__skaldoriaDocuments.writer") as String
+        assertTrue(initial.contains("Welcome to Skaldoria Writer"))
+        page.mouse().click(430.0, 268.0)
+        page.keyboard().press("ControlOrMeta+A")
+        page.keyboard().insertText("# Browser editing\n\nTyped from Chromium.")
+        page.waitForFunction("() => (localStorage.getItem('skaldoria.draft.writer') || '').includes('Typed from Chromium.')")
+        page.evaluate("() => { window.showSaveFilePicker = undefined; }")
+        val saved = page.waitForDownload { page.mouse().click(343.0, 70.0) }
+        val savedFile = File("build/web-writer-export.md")
+        saved.saveAs(savedFile.toPath())
+        assertTrue(savedFile.readText().contains("Typed from Chromium."))
+        openApp("canvas")
+        page.waitForFunction("() => document.body.dataset.tool === 'canvas' && window.__skaldoriaDocuments.canvasNodes > 0")
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-canvas.png").toPath()))
+        page.mouse().dblclick(1100.0, 450.0)
+        page.waitForFunction("() => JSON.parse(localStorage.getItem('skaldoria.draft.canvas') || '{}').nodes?.length > 3")
+        openApp("cv")
+        page.waitForFunction("() => document.body.dataset.tool === 'cv' && (localStorage.getItem('skaldoria.draft.cv') || '').length > 100")
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-cv.png").toPath()))
+        openApp("writer")
+        page.waitForFunction("() => document.body.dataset.tool === 'writer'")
+        assertTrue((page.evaluate("() => localStorage.getItem('skaldoria.draft.writer')") as String).contains("Typed from Chromium."))
+        page.reload()
+        page.waitForFunction("() => document.body.dataset.tool === 'writer' && window.__skaldoriaDocuments")
+        assertTrue((page.evaluate("() => window.__skaldoriaDocuments.writer") as String).contains("Typed from Chromium."))
+        assertTrue(pageErrors.isEmpty(), "SPA produced errors: $pageErrors")
+    }
+
+    @Test
+    fun `inspect live companion controls`() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/studio")
+        page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaSuiteAction")
+        page.mouse().click(499.0, 73.0)
+        page.waitForTimeout(500.0)
+        page.keyboard().press("Space")
+        page.waitForTimeout(300.0)
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-studio.png").toPath()))
+    }
+
+    @Test
+    fun `CV downloads searchable PDF through a real Wasm worker`() {
+        var workers = 0
+        page.onWorker { workers++ }
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/cv")
+        page.waitForFunction("() => (localStorage.getItem('skaldoria.draft.cv') || '').length > 100")
+        val download = page.waitForDownload { page.mouse().click(1345.0, 72.0) }
+        val exported = File("build/web-cv-export.pdf")
+        download.saveAs(exported.toPath())
+        org.apache.pdfbox.Loader.loadPDF(exported).use { pdf ->
+            assertTrue(pdf.numberOfPages > 0)
+            assertTrue(org.apache.pdfbox.text.PDFTextStripper().getText(pdf).contains("Alex Morgan"))
+        }
+        assertTrue(workers > 0, "The browser must start an actual Web Worker")
+        assertTrue(pageErrors.isEmpty(), "PDF export produced errors: $pageErrors")
+    }
+
+    @Test
+    fun `audience popup follows the presenter`() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/studio")
+        page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaSuiteAction")
+        page.evaluate("() => window.__skaldoriaLoadMarkdown('# One\\n\\nHello\\n---\\n# Two\\n\\nWorld', 'two-slides.md')")
+        page.waitForFunction("() => window.__skaldoriaDeckStatus.slideCount === 2")
+        val popup = page.waitForPopup { page.locator("#suite-nav button").filter(com.microsoft.playwright.Locator.FilterOptions().setHasText("Audience window")).click() }
+        popup.waitForFunction("() => document.body.dataset.slideIndex === '0' && document.body.dataset.slideCount === '2'")
+        page.evaluate("() => window.__skaldoriaStepSlide(1)")
+        popup.waitForFunction("() => document.body.dataset.slideIndex === '1' && document.body.dataset.slideTitle === 'Two'")
+        popup.close()
+        assertTrue(pageErrors.isEmpty(), "Audience synchronization produced errors: $pageErrors")
     }
 }

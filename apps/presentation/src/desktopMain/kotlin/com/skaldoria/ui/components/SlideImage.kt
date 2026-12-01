@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Directory that relative image paths resolve against — the project root, or the folder
  * holding the `.md`. Provided once near the window root so no layout has to thread it down.
  */
-val LocalDeckBaseDir = compositionLocalOf<File?> { null }
+
 
 private sealed interface LoadState {
     data object Loading : LoadState
@@ -102,7 +102,7 @@ private fun ImageSource.cacheKey(): String = when (this) {
  * bitmap. A failure is not thrown — the composable shows the same explicit failure it would
  * show on screen.
  */
-internal fun preloadSlideImage(url: String, baseDir: File?) {
+internal actual fun preloadSlideImage(url: String, baseDir: File?) {
     loadImage(ImageResolver.resolve(url, baseDir))
 }
 

@@ -31,7 +31,11 @@ interface CanvasDocumentStorage {
 class CanvasDocumentController(
     private val dialogs: CanvasFileDialogs = SwingCanvasFileDialogs,
     private val storage: CanvasDocumentStorage = AtomicCanvasDocumentStorage
-) {
+) : CanvasDocuments {
+    override fun requestSave(state: CanvasState) { save(state) }
+    override fun requestOpen(state: CanvasState) { open(state) }
+    override fun requestNewDocument(state: CanvasState) { newDocument(state) }
+
     fun save(state: CanvasState): Boolean {
         val target = state.currentFilePath?.let(::File)
             ?: dialogs.chooseSaveFile(suggestedFileName(state.document.title))?.withCanvasExtension()
@@ -71,7 +75,7 @@ class CanvasDocumentController(
     }
 
     /** True only when the caller may close/replace the current document. */
-    fun confirmReplace(state: CanvasState): Boolean {
+    override fun confirmReplace(state: CanvasState): Boolean {
         if (!state.isDirty) return true
         return when (dialogs.confirmDirtyDocument()) {
             DirtyDocumentChoice.Save -> save(state)
@@ -132,3 +136,5 @@ object SwingCanvasFileDialogs : CanvasFileDialogs {
         fileFilter = FileNameExtensionFilter("Skaldoria Canvas (*.canvas)", "canvas")
     }
 }
+
+actual fun defaultCanvasDocuments(): CanvasDocuments = CanvasDocumentController()

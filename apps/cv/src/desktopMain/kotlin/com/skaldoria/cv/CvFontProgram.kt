@@ -15,24 +15,6 @@ import java.io.File
  * @param family built from [regular]/[italic] themselves, not looked up by name.
  * @param notice why a substitution happened, or null when the requested face was used.
  */
-class LoadedCvFont(
-    val family: FontFamily,
-    val resolvedName: String,
-    val regular: ByteArray,
-    val italic: ByteArray?,
-    val notice: String?
-) {
-    /**
-     * The same bytes parsed for embedding. Lazy and held here because [CvFontProgram] caches this
-     * object: the coverage check runs on every keystroke and must not re-parse the font each time.
-     */
-    val pdfFonts: CvPdfFonts by lazy {
-        CvPdfFonts(
-            regular = TrueTypeFont.parse(regular),
-            italic = italic?.let(TrueTypeFont::parse)
-        )
-    }
-}
 
 /**
  * Resolves a [CvFontId] to the actual bytes Compose measures with and the PDF embeds.
@@ -51,13 +33,13 @@ class LoadedCvFont(
  * `CvFontResolver` still exists and is still name-based, but only for the font *menu*, where the
  * typeface is decoration and being approximate costs nothing.
  */
-object CvFontProgram {
+actual object CvFontProgram {
 
     private val cache = HashMap<CvFontId, LoadedCvFont>()
 
     /** Cached: locating a system face walks font directories and parses name tables. */
     @Synchronized
-    fun load(fontId: CvFontId): LoadedCvFont = cache.getOrPut(fontId) { resolve(fontId) }
+    actual fun load(fontId: CvFontId): LoadedCvFont = cache.getOrPut(fontId) { resolve(fontId) }
 
     private fun resolve(fontId: CvFontId): LoadedCvFont {
         if (fontId == CvFontId.Roboto) return bundled(notice = null)

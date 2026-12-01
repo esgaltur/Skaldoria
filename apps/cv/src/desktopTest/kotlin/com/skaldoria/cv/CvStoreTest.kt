@@ -100,7 +100,7 @@ class CvStoreTest {
     fun `legacy template palette metadata remains compatible`() {
         val store = CvStore("---\ntemplate: warm-minimal\n---\n# Candidate")
 
-        assertEquals(CvTemplateId.SoftwareEngineerAts, store.state.templateId)
+        assertEquals(CvTemplateId.ProfessionalAts, store.state.templateId)
         assertEquals(CvThemeId.WarmMinimal, store.state.themeId)
     }
 

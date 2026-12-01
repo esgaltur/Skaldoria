@@ -8,11 +8,6 @@ import com.skaldoria.cv.core.pdf.CvPdfRenderer
 import java.io.File
 
 /** What an export produced, plus anything the user should know about it. */
-data class CvExportResult(
-    val file: File,
-    val pageCount: Int,
-    val fontNotice: String?
-)
 
 /**
  * Writes the resolved layout to disk as a PDF — CV-FR-060 to CV-FR-064.

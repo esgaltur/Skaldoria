@@ -1,3 +1,4 @@
+import com.skaldoria.buildlogic.wasmBrowser
 import com.skaldoria.buildlogic.desktopApplication
 import com.skaldoria.buildlogic.registerBuildInfo
 
@@ -13,24 +14,31 @@ val generateBuildInfo = registerBuildInfo("com.skaldoria.canvas")
 
 kotlin {
     jvm("desktop")
+    wasmBrowser()
 
     sourceSets {
-        getByName("desktopMain") {
+        commonMain {
             // Passing the task provider (not a path) lets Gradle wire the dependency itself.
             kotlin.srcDir(generateBuildInfo)
 
             dependencies {
+                api(project(":skaldoria-canvas-core"))
                 implementation(project(":skaldoria-markdown"))
                 implementation(project(":skaldoria-shared-ui"))
                 
-                implementation(compose.desktop.currentOs)
                 implementation(libs.compose.material3)
                 implementation(libs.compose.material.icons.extended)
                 implementation(libs.compose.components.resources)
 
                 implementation(libs.kotlinx.coroutines.core)
-                implementation(libs.kotlinx.coroutines.swing)
             }
+        }
+
+        getByName("wasmJsMain").dependencies { implementation(project(":skaldoria-work")) }
+
+        getByName("desktopMain").dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing)
         }
 
         getByName("desktopTest") {

@@ -13,11 +13,13 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project(":skaldoria-platform"))
             implementation(project(":skaldoria-markdown"))
             implementation(libs.compose.material3)
             implementation(libs.compose.material.icons.extended)
             implementation(libs.compose.components.resources)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.kotlinx.coroutines.core)
         }
 
         commonTest.dependencies {

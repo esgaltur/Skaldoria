@@ -33,7 +33,7 @@ import java.awt.datatransfer.StringSelection
  * Features instant scannable QR Code generation and one-click URL copying.
  */
 @Composable
-fun RemotePairingDialog(
+actual fun RemotePairingDialog(
     state: PresentationState,
     onDismiss: () -> Unit
 ) {

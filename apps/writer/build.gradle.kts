@@ -1,3 +1,4 @@
+import com.skaldoria.buildlogic.wasmBrowser
 import com.skaldoria.buildlogic.desktopApplication
 
 plugins {
@@ -9,21 +10,25 @@ version = rootProject.version
 
 kotlin {
     jvm("desktop")
+    wasmBrowser()
 
     sourceSets {
-        getByName("desktopMain") {
+        commonMain {
             dependencies {
                 implementation(project(":skaldoria-markdown"))
                 implementation(project(":skaldoria-shared-ui"))
                 
-                implementation(compose.desktop.currentOs)
                 implementation(libs.compose.material3)
                 implementation(libs.compose.material.icons.extended)
                 implementation(libs.compose.components.resources)
 
                 implementation(libs.kotlinx.coroutines.core)
-                implementation(libs.kotlinx.coroutines.swing)
             }
+        }
+
+        getByName("desktopMain").dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing)
         }
 
         getByName("desktopTest") {

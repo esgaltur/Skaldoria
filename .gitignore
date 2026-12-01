@@ -37,3 +37,6 @@ local.properties
 scratch/
 *.swp
 *~
+
+# Python bytecode from the relay service
+__pycache__/

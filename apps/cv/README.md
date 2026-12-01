@@ -48,10 +48,20 @@ Two deliberate trade-offs: fonts embed **whole** rather than subsetted, so the r
 at roughly 600 KB; and bold is **synthesised** with a stroke, because only regular and italic Roboto
 are bundled and the text has to remain a real string for extraction to work.
 
-The structural `Software Engineer — ATS Single Column` template is independent from five visual
-themes: ATS Classic, Modern Blue, Graphite, Forest, and Warm Minimal. Themes change only the
-palette and heading treatment; they never change source content, reading order, or pagination
-policy. Every palette has automated WCAG AA text-contrast guards.
+Two structural ATS templates are independent from five visual themes. `Professional — ATS Single
+Column` is the general-purpose default, with role-only headings, quieter company/date metadata,
+and an accent header divider for operations, business, and client-facing roles. `Software Engineer
+— ATS Single Column` retains the original compact technical presentation. Themes — ATS Classic,
+Modern Blue, Graphite, Forest, and Warm Minimal — change only palette and heading treatment; they
+never change source content, reading order, or pagination policy. Every palette has automated WCAG
+AA text-contrast guards.
+
+For the professional template, an entry such as
+`### Operations Analyst — Northwind | 2023–Present` renders the role prominently and places
+`Northwind | 2023–Present` on a quieter metadata line. To show progression at one employer, use
+one company entry such as `### Northwind | 2016–Present`, then give each role a level-four heading
+(`#### Team Lead | 2019–2023`) followed by that role's achievements. A role heading is never left
+alone at the bottom of a page.
 
 Typography is selectable independently from both template and theme. Roboto is bundled under the
 SIL Open Font License for deterministic cross-machine layout; Inter, Noto Sans, Arial, Calibri,

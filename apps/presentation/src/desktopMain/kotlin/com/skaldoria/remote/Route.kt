@@ -6,10 +6,7 @@ import java.io.OutputStream
  * The paths the pairing links point at. One definition for the route table and every URL the
  * app shows, so a QR code cannot advertise a path the server does not serve.
  */
-object PortalPaths {
-    const val PRESENTER = "/remote"
-    const val AUDIENCE = "/audience"
-}
+
 
 /** The HTTP methods this server understands. */
 enum class HttpMethod { GET, POST }

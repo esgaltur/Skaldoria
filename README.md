@@ -211,30 +211,26 @@ cd skaldoria
 ./gradlew :skaldoria-presentation:run
 ```
 
-### 🌐 Skaldoria Web — Present Straight from the Browser
+### 🌐 Skaldoria Web — One SPA, Four Tools
 
-`:skaldoria-web` (`apps/web`) compiles the same slide engine, layouts, HUD, command palette, grid
-overview and annotations to a static **Kotlin/Wasm** bundle — no install, no server-side code.
+The Kotlin/Wasm SPA exposes **Studio, Writer, Canvas, and CV** through `#/studio`, `#/writer`,
+`#/canvas`, and `#/cv`. Switching tools retains each document and its editor state. Browser drafts
+restore after a reload; real-file opening and saving use browser file capabilities with upload and
+download fallbacks.
 
-- **Branded studio shell**: a crown-emblem boot screen with shortcut hints while the Wasm engine
-  initialises, an SVG favicon, and OpenGraph/Twitter cards (`og-card.svg`) so shared links unfurl
-  with a proper preview.
-- **Top bar** (`WebBrandHeader`): version badge, active deck name, **Open .md**, **Showcase** reset,
-  theme cycler (`T`), and browser fullscreen.
-- **Bring your own deck**: drag-and-drop any `.md` file onto the page, use the file picker, or link
-  one remotely with `?deck=<url>`.
-- **Deep links**: `#slide=N` opens a specific slide, and the hash follows navigation.
+Studio includes the editor, presenter console, synchronized audience window, and HTML/PNG/print
+exports. CV produces a searchable PDF from the same page geometry as its preview. Canvas file
+operations and compilation, and CV PDF generation, run through a separate **Offthread Wasm worker**.
+Phone remotes, polls, questions, and reactions use the small same-origin relay on Pi 29.
 
 ```bash
-# Build the static site -> apps/web/build/dist/wasmJs/productionExecutable
 ./gradlew :skaldoria-web:wasmJsBrowserDistribution
-
-# Or run a local dev server
 ./gradlew :skaldoria-web:wasmJsBrowserDevelopmentRun
 ```
 
-The output directory can be dropped onto any static host (GitHub Pages, Netlify, Caddy, S3); serve
-`.wasm` files as `application/wasm`.
+See [Browser suite architecture, prerequisites, and deployment](docs/WEB_SUITE.md) for the local
+Offthread source dependency, browser file support, and relay setup. The static output is
+`apps/web/build/dist/wasmJs/productionExecutable`; serve `.wasm` as `application/wasm`.
 
 ### Running Unit Tests
 

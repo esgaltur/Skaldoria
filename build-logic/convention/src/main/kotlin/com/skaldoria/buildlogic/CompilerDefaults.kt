@@ -11,5 +11,6 @@ internal const val JAVA_VERSION = 25
  * never blocks an edit-run loop. One switch, read the same way by every module.
  */
 internal fun KotlinCommonCompilerOptions.applySkaldoriaDefaults(project: Project) {
+    freeCompilerArgs.add("-Xexpect-actual-classes")
     allWarningsAsErrors.set(project.providers.gradleProperty("warningsAsErrors").isPresent)
 }

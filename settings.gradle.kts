@@ -14,7 +14,11 @@ val modules = linkedMapOf(
     // Compose on the classpath. See `core/markdown/docs/MARKDOWN_UNIFICATION_PLAN.md`, Phase A.
     "skaldoria-markdown" to "core/markdown",
     "skaldoria-shared-ui" to "core/ui",
+    "skaldoria-platform" to "core/platform",
     "skaldoria-cv-core" to "core/cv",
+    "skaldoria-canvas-core" to "core/canvas",
+    "skaldoria-work" to "core/work",
+    "skaldoria-worker" to "apps/worker",
     "skaldoria-presentation" to "apps/presentation",
     "skaldoria-web" to "apps/web",
     "skaldoria-writer" to "apps/writer",
@@ -27,17 +31,28 @@ modules.forEach { (name, dir) ->
 }
 
 pluginManagement {
+    val workerSource = providers.gradleProperty("offthreadSource").orNull
+        ?: providers.environmentVariable("OFFTHREAD_SOURCE").orNull
+        ?: file("../../KotlinProjects/WasmWorkers").takeIf { it.isDirectory }?.path
+    workerSource?.let { includeBuild(it) }
     // Convention plugins (`skaldoria.*`) — see build-logic/settings.gradle.kts.
     includeBuild("build-logic")
     repositories {
+        mavenLocal { content { includeGroup("com.esgaltur.offthread") } }
         google()
         mavenCentral()
         gradlePluginPortal()
     }
 }
 
+val workerSource = providers.gradleProperty("offthreadSource").orNull
+    ?: providers.environmentVariable("OFFTHREAD_SOURCE").orNull
+    ?: file("../../KotlinProjects/WasmWorkers").takeIf { it.isDirectory }?.path
+workerSource?.let { includeBuild(it) }
+
 dependencyResolutionManagement {
     repositories {
+        mavenLocal { content { includeGroup("com.esgaltur.offthread") } }
         google()
         mavenCentral()
         maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")

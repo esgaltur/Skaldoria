@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.compose) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    id("com.esgaltur.offthread") version "0.9.0" apply false
 }
 
 group = "com.skaldoria"

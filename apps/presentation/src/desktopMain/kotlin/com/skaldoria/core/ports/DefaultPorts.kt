@@ -17,7 +17,7 @@ import java.io.File
  * something else.
  */
 
-object DefaultProjectRepository : ProjectRepository {
+actual object DefaultProjectRepository : ProjectRepository {
     override fun isProjectDirectory(dir: File) = DeckProjectManager.isProjectDirectory(dir)
     override fun readManifestProject(file: File) = DeckProjectManager.readManifestProject(file)
     override fun loadProjectFromDirectory(dir: File) = DeckProjectManager.loadProjectFromDirectory(dir)
@@ -28,7 +28,7 @@ object DefaultProjectRepository : ProjectRepository {
     }
 }
 
-object DefaultFileDialogs : FileDialogs {
+actual object DefaultFileDialogs : FileDialogs {
     override fun openFileOrProject(onChosen: (File) -> Unit) = FileManager.openFileOrProject(onChosen)
 
     override fun saveMarkdownFile(currentPath: String?, content: String, onSaved: (String) -> Unit) =
@@ -38,12 +38,12 @@ object DefaultFileDialogs : FileDialogs {
         FileManager.saveAsMarkdownFile(content, onSaved)
 }
 
-object DefaultCompanionServer : CompanionServerPort {
+actual object DefaultCompanionServer : CompanionServerPort {
     override fun start(deck: DeckControl, preferredPort: Int) = RemoteCompanionServer.start(deck, preferredPort)
     override fun stop() = RemoteCompanionServer.stop()
 }
 
-object DefaultPreferencesRepository : PreferencesRepository {
+actual object DefaultPreferencesRepository : PreferencesRepository {
     override fun loadUiPreferences(): UiPreferences = ConfigManager.loadConfig().let { config ->
         UiPreferences(
             themeId = config.lastThemeId,
@@ -67,12 +67,12 @@ object DefaultPreferencesRepository : PreferencesRepository {
         ConfigManager.addRecentProject(path, title, slideCount)
 }
 
-object DefaultPrintableHtmlRenderer : PrintableHtmlRenderer {
+actual object DefaultPrintableHtmlRenderer : PrintableHtmlRenderer {
     override fun render(source: PrintableDeckSource, slideIndices: IntRange): String =
         DeckExporter.generatePrintableHtml(source, autoTriggerPrint = false, slideIndices = slideIndices)
 }
 
-object DefaultHtmlDeckExporter : HtmlDeckExporter {
+actual object DefaultHtmlDeckExporter : HtmlDeckExporter {
     override fun export(source: PrintableDeckSource, onExportCompleted: (File) -> Unit, onFailed: (String) -> Unit) =
         DeckExporter.exportHtmlDeck(source, onExportCompleted, onFailed)
 }

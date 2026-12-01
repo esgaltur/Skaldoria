@@ -14,7 +14,7 @@ remains authoritative; this file records delivery order and current status.
 - [x] Open and atomically save UTF-8 Markdown without rewriting unchanged content.
 - [x] Add keyboard shortcuts for open, save, and source/split/preview modes.
 - [x] Add five source-independent ATS-safe preview themes with automated contrast guards.
-- [x] Add a real `Software Engineer — ATS Single Column` layout independently from visual themes.
+- [x] Add independent `Professional — ATS Single Column` and `Software Engineer — ATS Single Column` layouts, including company/date hierarchy and internal-progression presentation.
 - [x] Bundle OFL-licensed Roboto and add independent font selection with explicit availability.
 - [x] Bundle a concrete software engineer CV example with measurable, evidence-oriented content.
 - [x] Add source syntax highlighting without hiding Markdown characters.

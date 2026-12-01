@@ -101,40 +101,7 @@ fun main() = application {
         icon = appIcon,
         title = "Skaldoria Studio — ${BuildInfo.DISPLAY_VERSION}",
         state = mainWindowState,
-        onKeyEvent = { event ->
-            // F-19: one binding table, shared with the deck window and the tooltips.
-            when (KeyBindings.resolve(event, CommandScope.STUDIO)) {
-                AppCommands.FONT_INCREASE -> state.increaseEditorFontSize()
-                AppCommands.FONT_DECREASE -> state.decreaseEditorFontSize()
-                AppCommands.FONT_RESET -> state.resetEditorFontSize()
-                AppCommands.REDO -> state.redo()
-                AppCommands.UNDO -> state.undo()
-                AppCommands.OPEN -> state.openFile()
-                AppCommands.SAVE_AS -> state.saveAsFile()
-                AppCommands.SAVE -> state.saveFile()
-                AppCommands.EXPORT -> com.skaldoria.export.DeckExporter.exportPdf(state, onSaved = {}, onFailed = state::reportError)
-                AppCommands.COMMAND_PALETTE -> state.commandPalette.toggle(DeckSurface.Studio)
-                AppCommands.FORMAT_BOLD -> state.formatSelection("**")
-                AppCommands.FORMAT_ITALIC -> state.formatSelection("_")
-                AppCommands.FORMAT_LINK -> state.formatSelection("[", "]()")
-                AppCommands.FIND -> state.toggleFind(withReplace = false)
-                AppCommands.REPLACE -> state.toggleFind(withReplace = true)
-                // AUT-20: repeat the search with the bar shut. Coherent only since EDT-7 —
-                // closing the bar now leaves the caret on the match instead of nowhere.
-                AppCommands.FIND_NEXT -> state.repeatFindNext()
-                AppCommands.FIND_PREVIOUS -> state.repeatFindPrevious()
-                AppCommands.PRESENT -> state.startPresenting(presenterMode = false)
-                else -> {
-                    // Escape is only ours while the find bar is up; otherwise it belongs to
-                    // whatever has focus, so it must not be swallowed here.
-                    val closingFind = event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                        event.key == androidx.compose.ui.input.key.Key.Escape &&
-                        state.isFindOpen
-                    if (closingFind) state.closeFind() else return@Window false
-                }
-            }
-            true
-        }
+        onKeyEvent = { event -> com.skaldoria.ui.handleStudioKey(event, state) }
     ) {
         // COR-10: relative image paths resolve against the deck's own folder, so
         // `![](diagram.png)` beside the markdown works in every window.

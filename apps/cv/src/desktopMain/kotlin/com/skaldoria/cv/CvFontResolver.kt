@@ -6,14 +6,7 @@ import com.skaldoria.cv.core.CvFontId
 import java.awt.Font
 import java.awt.GraphicsEnvironment
 
-data class ResolvedCvFont(
-    val family: FontFamily,
-    val resolvedName: String,
-    val isFallback: Boolean,
-    val isBundled: Boolean = false
-)
-
-object CvFontResolver {
+actual object CvFontResolver {
     private val bundledRoboto: ResolvedCvFont by lazy { loadBundledRoboto() }
 
     private val installedFamilies: Map<String, String> by lazy {
@@ -22,7 +15,7 @@ object CvFontResolver {
     }
 
     @OptIn(ExperimentalTextApi::class)
-    fun resolve(fontId: CvFontId): ResolvedCvFont {
+    actual fun resolve(fontId: CvFontId): ResolvedCvFont {
         if (fontId == CvFontId.Roboto) return bundledRoboto
         if (fontId == CvFontId.SystemSans) {
             return ResolvedCvFont(FontFamily.SansSerif, "System Sans", isFallback = false)

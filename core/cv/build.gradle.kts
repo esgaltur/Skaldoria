@@ -1,22 +1,20 @@
+import com.skaldoria.buildlogic.wasmBrowser
 plugins {
-    id("skaldoria.kotlin.jvm")
-    // For `api`: CvTextMeasurer takes InlineRun in its signature, so anything implementing it
-    // needs the grammar module on its compile classpath too.
-    `java-library`
+    id("skaldoria.kotlin.multiplatform")
+    alias(libs.plugins.kotlin.serialization)
 }
-
 group = "com.skaldoria.cv"
 version = rootProject.version
-
-dependencies {
-    api(project(":skaldoria-markdown"))
-    testImplementation(kotlin("test"))
-    testImplementation(libs.pdfbox)
+kotlin {
+    jvm()
+    wasmBrowser(nodeTests = true)
+    sourceSets {
+        commonMain.dependencies { api(project(":skaldoria-markdown")) }
+        commonMain.dependencies { implementation(libs.kotlinx.serialization.core) }
+        commonTest.dependencies { implementation(kotlin("test")) }
+        jvmTest.dependencies { implementation(libs.pdfbox) }
+    }
 }
-
-tasks.withType<Test>().configureEach {
-    // The PDF conformance guards embed the bundled Roboto, which lives in the CV application's
-    // resources. Pin the repository root rather than depending on Gradle's implicit choice — the
-    // same convention `:skaldoria-presentation` uses for tests that read root-level examples.
-    workingDir = rootProject.projectDir
-}
+tasks.withType<Test>().configureEach { workingDir = rootProject.projectDir }
+// Preserve the historical verification entry point used by local release scripts.
+tasks.register("test") { dependsOn("jvmTest") }

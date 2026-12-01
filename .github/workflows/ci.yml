@@ -39,6 +39,8 @@ concurrency:
 
 jobs:
   verify:
+    env:
+      OFFTHREAD_SOURCE: ${{ github.workspace }}/.ci/offthread
     name: Tests + zero-warning build
     runs-on: ubuntu-latest
     # The gate is two Gradle invocations on a cold cache; anything past this is a hang, and a
@@ -48,6 +50,19 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+
+      - name: Check out Offthread source
+        uses: actions/checkout@v4
+        with:
+          repository: esgaltur/offthread
+          ref: 6fa6280
+          path: .ci/offthread
+
+      - name: Set up JDK 17 for the Offthread Gradle plugin
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       # JDK 25 is the floor stated in CONTRIBUTING.md; the build is written against it, so the
       # runner should not silently verify on a different version.
