@@ -4,14 +4,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asComposeShader
 import com.skaldoria.canvas.model.CanvasViewport
 import com.skaldoria.theme.PresentationTheme
 
+/** Grid spacing in canvas units; on screen it scales with the zoom. */
+private const val BASE_GRID_SIZE = 32f
+
 /**
- * High-performance hardware-accelerated 2D infinite grid background.
- * Automatically adapts dot spacing and opacity to the current viewport zoom and theme.
+ * The infinite dot grid behind the canvas, drawn by [DotGrid] in a single anti-aliased pass.
+ * Dot spacing and size follow the zoom, and the grid fades out as the dots close up.
  */
 @Composable
 fun CanvasBackgroundGrid(
@@ -25,30 +29,26 @@ fun CanvasBackgroundGrid(
         Color.Black.copy(alpha = 0.06f)
     }
 
-    val baseGridSize = 32f
-
     Canvas(modifier = modifier.fillMaxSize()) {
-        val width = size.width
-        val height = size.height
+        val spacing = BASE_GRID_SIZE * viewport.zoom
+        val visibility = DotGrid.visibility(spacing)
+        if (visibility == 0f) return@Canvas
 
-        val effectiveGridSize = baseGridSize * viewport.zoom
-        if (effectiveGridSize < 8f) return@Canvas // Don't draw if zoomed out too far
-
-        val startX = (viewport.panX % effectiveGridSize + effectiveGridSize) % effectiveGridSize
-        val startY = (viewport.panY % effectiveGridSize + effectiveGridSize) % effectiveGridSize
-
-        var x = startX
-        while (x < width) {
-            var y = startY
-            while (y < height) {
-                drawCircle(
-                    color = gridColor,
-                    radius = (1.5f * viewport.zoom).coerceIn(1f, 3f),
-                    center = Offset(x, y)
-                )
-                y += effectiveGridSize
-            }
-            x += effectiveGridSize
+        val shader = DotGrid.shader(
+            originX = viewport.panX,
+            originY = viewport.panY,
+            spacing = spacing,
+            radius = (1.5f * viewport.zoom).coerceIn(1f, 3f),
+            red = gridColor.red,
+            green = gridColor.green,
+            blue = gridColor.blue,
+            alpha = gridColor.alpha * visibility
+        )
+        try {
+            drawRect(brush = ShaderBrush(shader.asComposeShader()))
+        } finally {
+            // The drawing holds its own reference to the shader.
+            shader.close()
         }
     }
 }
