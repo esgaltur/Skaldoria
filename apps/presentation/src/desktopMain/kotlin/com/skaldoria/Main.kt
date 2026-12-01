@@ -116,7 +116,7 @@ fun main() = application {
     // Presentation Deck Window
     if (state.isFullscreen) {
         Window(
-            onCloseRequest = state::exitFullscreen,
+            onCloseRequest = state::endPresenting,
             icon = appIcon,
             title = "Skaldoria — Presentation Deck (${BuildInfo.DISPLAY_VERSION})",
             state = deckWindowState,
@@ -126,7 +126,7 @@ fun main() = application {
             // handler cannot be starved that way. It runs only when the content did not
             // consume the event, so nothing is handled twice.
             onKeyEvent = { event ->
-                DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::exitFullscreen)
+                DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::endPresenting)
             }
         ) {
             ProvideDeckEnvironment(state.deckBaseDir, state.audienceUrl) { FullscreenDeck(state) }
@@ -136,7 +136,7 @@ fun main() = application {
     // Dedicated Speaker / Presenter Notes Window
     if (state.isPresenterModeActive) {
         Window(
-            onCloseRequest = state::closePresenterMode,
+            onCloseRequest = state::endPresenting,
             icon = appIcon,
             title = "Skaldoria — Speaker Console & Notes (${BuildInfo.DISPLAY_VERSION})",
             alwaysOnTop = true,
@@ -144,13 +144,13 @@ fun main() = application {
             // KEY-1. This window is `alwaysOnTop`, so it holds focus for most of a talk — and
             // it answered to no key at all before this.
             onKeyEvent = { event ->
-                DeckKeyHandler.handle(event, state, DeckSurface.Console, state::closePresenterMode)
+                DeckKeyHandler.handle(event, state, DeckSurface.Console, state::endPresenting)
             }
         ) {
             ProvideDeckEnvironment(state.deckBaseDir, state.audienceUrl) {
                 PresenterView(
                     state = state,
-                    onClose = state::closePresenterMode
+                    onClose = state::endPresenting
                 )
             }
         }

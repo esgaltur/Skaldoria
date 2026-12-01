@@ -42,11 +42,11 @@ fun SuiteWorkspace() {
             action = { action -> when (action) {
                 "new" -> { state.startBlankPresentation(); routing.navigate(SuiteTool.Studio) }
                 "project" -> BrowserDocuments.openProject(state::openPath) { session.error = it }
-                "audience" -> if (!audience.open()) session.error = "Allow popups to open the audience window."
+                "audience" -> if (!audience.toggle()) session.error = "Allow popups to open the audience window."
                 "fullscreen" -> toggleBrowserFullscreen()
             } }
         )
-        onDispose { routing.dispose(); audience.close(); session.dispose(); BrowserDeckExports.dispose(); uninstallSuiteHooks() }
+        onDispose { routing.dispose(); audience.dispose(); session.dispose(); BrowserDeckExports.dispose(); uninstallSuiteHooks() }
     }
     LaunchedEffect(Unit) { session.initializeCanvas() }
     LaunchedEffect(session) {
@@ -62,9 +62,12 @@ fun SuiteWorkspace() {
             catch (failure: Exception) { session.error = "Could not load deck: ${failure.message}" }
         }
     }
+    // The presenter view opens the stage, or reuses the one already open; leaving it closes the stage.
     LaunchedEffect(state.isPresenterModeActive) {
-        if (state.isPresenterModeActive && !audience.open()) session.error = "Allow popups, then select Audience window to open the stage."
+        if (!state.isPresenterModeActive) audience.closeWindow()
+        else if (!audience.open()) session.error = "Allow popups, then select Audience window to open the stage."
     }
+    LaunchedEffect(audience.isOpen) { markAudienceButton(audience.isOpen) }
     LaunchedEffect(state.currentSlideIndex) { updateSlideHash(state.currentSlideIndex) }
     LaunchedEffect(state.markdownText, state.currentSlideIndex, state.currentTheme, state.transition,
         state.isBlackoutActive, state.isWhiteoutActive, state.currentSlideStrokes) { audience.publish(state) }
@@ -77,10 +80,8 @@ fun SuiteWorkspace() {
     MaterialTheme {
         Box(Modifier.fillMaxSize().onKeyEvent { event ->
             when {
-                routing.tool == SuiteTool.Studio && state.isPresenterModeActive -> DeckKeyHandler.handle(event, state, DeckSurface.Console) {
-                    state.closePresenterMode(); state.exitFullscreen()
-                }
-                routing.tool == SuiteTool.Studio && state.isFullscreen -> DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::exitFullscreen)
+                routing.tool == SuiteTool.Studio && state.isPresenterModeActive -> DeckKeyHandler.handle(event, state, DeckSurface.Console, state::endPresenting)
+                routing.tool == SuiteTool.Studio && state.isFullscreen -> DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::endPresenting)
                 routing.tool == SuiteTool.Studio -> handleStudioKey(event, state)
                 routing.tool == SuiteTool.Writer -> session.writer.handleWindowKeyEvent(event, session.writerFiles::open, session.writerFiles::save)
                 routing.tool == SuiteTool.Canvas -> session.canvas.handleKeyEvent(event)
@@ -91,7 +92,7 @@ fun SuiteWorkspace() {
                 when (routing.tool) {
                     SuiteTool.Studio -> ProvideDeckEnvironment(state.deckBaseDir, state.audienceUrl) {
                         when {
-                            state.isPresenterModeActive -> PresenterView(state, { state.closePresenterMode(); state.exitFullscreen() })
+                            state.isPresenterModeActive -> PresenterView(state, state::endPresenting)
                             state.isFullscreen -> FullscreenDeck(state)
                             state.showWelcome -> WelcomeScreen(state)
                             else -> EditorWorkspace(state)

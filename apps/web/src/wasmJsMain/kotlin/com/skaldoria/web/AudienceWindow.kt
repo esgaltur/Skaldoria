@@ -18,13 +18,45 @@ import com.skaldoria.state.PresentationState
 import com.skaldoria.theme.BuiltinThemes
 import com.skaldoria.ui.screens.FullscreenDeck
 import com.skaldoria.ui.components.ProvideDeckEnvironment
+import com.skaldoria.platform.BrowserWindows
 import com.skaldoria.platform.LocalFile
 import com.skaldoria.platform.absolutePath
 
-/** Only delivery state is broadcast. The presenter console owns its controls and notes. */
+/**
+ * Owns the one audience window the presenter page opens.
+ *
+ * Only delivery state is broadcast; the presenter console keeps its own controls and notes. The
+ * window is kept by [BrowserWindows], so opening again brings it to the front instead of creating
+ * another, [closeWindow] closes the window itself rather than only the channel, and the window
+ * closes with the presenter page, so a reload never leaves one behind.
+ */
 class AudienceWindowBridge {
     val channel = kotlin.uuid.Uuid.random().toString()
-    fun open(): Boolean = openAudience(channel)
+
+    /** Whether the audience window is open. Turns false when the audience closes it by hand too. */
+    var isOpen by mutableStateOf(false)
+        private set
+
+    /** Opens the audience window, or brings the open one to the front. False when popups are blocked. */
+    fun open(): Boolean {
+        isOpen = BrowserWindows.open(AUDIENCE_WINDOW, audienceUrl(channel), "popup,width=1280,height=720") { isOpen = false }
+        return isOpen
+    }
+
+    fun closeWindow() {
+        BrowserWindows.close(AUDIENCE_WINDOW)
+        isOpen = false
+    }
+
+    /** False only when the window had to be opened and popups are blocked. */
+    fun toggle(): Boolean = if (isOpen) { closeWindow(); true } else open()
+
+    /** The presenter page is going away: close the window and the channel. */
+    fun dispose() {
+        closeWindow()
+        closeAudienceChannel()
+    }
+
     fun publish(state: PresentationState) {
         val strokes = state.currentSlideStrokes.joinToString(",", "[", "]") { stroke ->
             "{\"color\":${stroke.color.toArgb()},\"width\":${stroke.strokeWidth},\"points\":[" +
@@ -34,7 +66,6 @@ class AudienceWindowBridge {
             "\"baseDir\":${Json.string(state.deckBaseDir?.absolutePath.orEmpty())},\"index\":${state.currentSlideIndex},\"transition\":${Json.string(state.transition.name)}," +
             "\"black\":${state.isBlackoutActive},\"white\":${state.isWhiteoutActive},\"strokes\":$strokes}")
     }
-    fun close() = closeAudienceChannel()
 }
 
 @Composable
@@ -73,9 +104,17 @@ fun AudienceWindow(channel: String) {
     }
 }
 
-private fun openAudience(channel: String): Boolean = js("""{
+private const val AUDIENCE_WINDOW = "skaldoria-audience"
+
+private fun audienceUrl(channel: String): String = js("""{
     const url = new URL(location.href); url.search = ''; url.searchParams.set('audience',channel); url.hash='';
-    return !!window.open(url.href,'skaldoria-audience','popup,width=1280,height=720');
+    return url.href;
+}""")
+/** Reflects the window state on the suite bar's toggle button. */
+internal fun markAudienceButton(open: Boolean): Unit = js("""{
+    const button = document.getElementById('audience-button'); if (!button) return;
+    button.textContent = open ? 'Close audience window' : 'Audience window';
+    button.setAttribute('aria-pressed', String(open));
 }""")
 private fun publishAudience(channel: String, payload: String): Unit = js("""{
     if (!window.__skaldoriaAudienceChannel) {

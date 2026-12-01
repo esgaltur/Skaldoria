@@ -305,8 +305,16 @@ class PresentationState(
     fun closeParkingLotDrawer() { isParkingLotDrawerOpen = false }
     fun openUnlockThemeDialog() { isUnlockThemeDialogOpen = true }
     fun closeUnlockThemeDialog() { isUnlockThemeDialogOpen = false }
-    override fun exitFullscreen() { isFullscreen = false }
-    fun closePresenterMode() { isPresenterModeActive = false }
+    /** Leaving the deck ends the talk, so the speaker console never outlives the deck it drives. */
+    override fun exitFullscreen() = endPresenting()
+    /**
+     * Ends the talk however it is left: the speaker console and the deck the audience sees close
+     * together, so leaving one never strands the other.
+     */
+    fun endPresenting() {
+        isPresenterModeActive = false
+        isFullscreen = false
+    }
     fun togglePerSlideEditorMode() { isPerSlideEditorMode = !isPerSlideEditorMode }
     fun toggleFollowCaret() { isFollowCaretEnabled = !isFollowCaretEnabled }
 

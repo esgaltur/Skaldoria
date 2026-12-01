@@ -124,6 +124,27 @@ class PresentationStateTest : PresentationStateTestBase() {
     }
 
     @Test
+    fun `ending the talk closes the speaker console and the audience deck together`() {
+        val state = presentationState()
+        state.startPresenting(presenterMode = true)
+
+        state.endPresenting()
+
+        assertFalse(state.isPresenterModeActive, "the speaker console stayed open")
+        assertFalse(state.isFullscreen, "the audience deck stayed open")
+    }
+
+    @Test
+    fun `leaving the audience deck does not strand the speaker console`() {
+        val state = presentationState()
+        state.startPresenting(presenterMode = true)
+
+        state.exitFullscreen()
+
+        assertFalse(state.isPresenterModeActive, "the speaker console outlived the deck")
+    }
+
+    @Test
     fun testThemeAssignment() {
         val state = presentationState()
         assertEquals("Skaldoria Dark", state.currentTheme.name)

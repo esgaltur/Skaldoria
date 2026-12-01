@@ -33,13 +33,16 @@ object BrowserDeckExports {
         }
     }
     fun printable(source: PrintableDeckSource, indices: IntRange): String = PrintableHtml.generate(source, false, indices)
+    /**
+     * Prints through one print window: it is opened synchronously so the click still counts as a
+     * user gesture, reused if it is already open, and filled once the images have loaded.
+     */
     fun pdf(source: PrintableDeckSource, failed: (String) -> Unit) {
-        val ticket = openPrintWindow()
-        if (ticket == 0) { failed("Allow popups to open the print preview."); return }
+        if (!BrowserWindows.open(PRINT_WINDOW, "", "")) { failed("Allow popups to open the print preview."); return }
         scope.launch {
-            try { preload(source); printDocument(ticket, PrintableHtml.generate(source, true)) }
-            catch (cancelled: CancellationException) { closePrintWindow(ticket); throw cancelled }
-            catch (failure: Exception) { closePrintWindow(ticket); failed(failure.message ?: "Print preview failed") }
+            try { preload(source); BrowserWindows.write(PRINT_WINDOW, PrintableHtml.generate(source, true)) }
+            catch (cancelled: CancellationException) { BrowserWindows.close(PRINT_WINDOW); throw cancelled }
+            catch (failure: Exception) { BrowserWindows.close(PRINT_WINDOW); failed(failure.message ?: "Print preview failed") }
         }
     }
     fun images(source: PrintableDeckSource, saved: (LocalFile) -> Unit, failed: (String) -> Unit) {
@@ -56,14 +59,11 @@ object BrowserDeckExports {
             catch (failure: Exception) { failed(failure.message ?: "Image export failed") }
         }
     }
-    fun dispose() { scope.cancel() }
+    fun dispose() { scope.cancel(); BrowserWindows.close(PRINT_WINDOW) }
 }
 
+private const val PRINT_WINDOW = "skaldoria-print"
+
 internal actual fun exportedImageSource(rawUrl: String, baseDir: LocalFile?): String = runCatching { SlideHtml.escape(browserImageData(rawUrl, baseDir)) }.getOrDefault("")
-private fun openPrintWindow(): Int = js("""{ const w = window.open('', '_blank'); if (!w) return 0;
-    window.__skaldoriaPrintWindows ||= new Map(); const id = (Date.now() % 2147483647); window.__skaldoriaPrintWindows.set(id,w); return id; }""")
-private fun printDocument(ticket: Int, html: String): Unit = js("""{ const w = window.__skaldoriaPrintWindows.get(ticket);
-    if (w) { w.document.open(); w.document.write(html); w.document.close(); window.__skaldoriaPrintWindows.delete(ticket); } }""")
-private fun closePrintWindow(ticket: Int): Unit = js("""{ const w = window.__skaldoriaPrintWindows.get(ticket); if(w) w.close(); window.__skaldoriaPrintWindows.delete(ticket); }""")
 private fun downloadZip(entries: String): Unit = js("""{ const files = JSON.parse(entries).map(([name,data]) =>
     [name,Uint8Array.from(atob(data), c=>c.charCodeAt(0))]); window.skaldoriaFiles.download('slides.zip',window.skaldoriaFiles.zipStore(files),'application/zip'); }""")

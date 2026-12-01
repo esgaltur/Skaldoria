@@ -237,4 +237,112 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
         popup.close()
         assertTrue(pageErrors.isEmpty(), "Audience synchronization produced errors: $pageErrors")
     }
+
+    @Test
+    fun `the presenter keeps one audience window and closes it when presenting ends`() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/studio")
+        page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaSuiteAction")
+        val toggle = page.locator("#audience-button")
+        fun awaitToggle(open: Boolean) =
+            page.waitForFunction("() => document.getElementById('audience-button').getAttribute('aria-pressed') === '$open'")
+
+        // The bar button toggles the window, and its label says what a click will do.
+        val toggled = page.waitForPopup { toggle.click() }
+        awaitToggle(true)
+        assertEquals("Close audience window", toggle.textContent())
+        toggled.waitForClose { toggle.click() }
+        awaitToggle(false)
+
+        // Presenting again and again opens one window each time and closes it on leaving, so
+        // windows never pile up. The popup opening is the signal that the presenter view is up.
+        repeat(3) { round ->
+            val stage = page.waitForPopup { page.mouse().click(PRESENTER_VIEW_BUTTON_X, PRESENTER_VIEW_BUTTON_Y) }
+            assertEquals(2, page.context().pages().size, "Round ${round + 1}: expected the deck and one audience window")
+            stage.waitForClose { page.keyboard().press("Escape") }
+            awaitToggle(false)
+        }
+
+        // A window that is already open is reused by the presenter view, and still closed on leaving.
+        val stage = page.waitForPopup { toggle.click() }
+        // The stage boots on the presenter page's thread; a click meanwhile lands as a long press.
+        stage.waitForFunction("() => document.body.dataset.slideCount")
+        var extraWindows = 0
+        page.onPopup { extraWindows++ }
+        page.mouse().click(PRESENTER_VIEW_BUTTON_X, PRESENTER_VIEW_BUTTON_Y)
+        pressUntilClosed(stage, "Escape")
+        assertEquals(0, extraWindows, "The presenter view opened a second audience window")
+        awaitToggle(false)
+
+        // A window the audience closes by hand is noticed.
+        page.waitForPopup { toggle.click() }.close()
+        awaitToggle(false)
+
+        // Reloading the presenter page never leaves the window behind.
+        val beforeReload = page.waitForPopup { toggle.click() }
+        beforeReload.waitForClose { page.reload() }
+        assertTrue(pageErrors.isEmpty(), "Audience window control produced errors: $pageErrors")
+    }
+
+    @Test
+    fun `printing again reuses the print window and the window closes with the page`() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/studio")
+        page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaSuiteAction")
+
+        val printWindow = page.waitForPopup { exportPdf() }
+        printWindow.waitForFunction("() => document.querySelectorAll('section, .slide, img, h1').length > 0")
+        printWindow.evaluate("() => { document.documentElement.dataset.firstPrint = 'yes'; }")
+
+        var extraWindows = 0
+        page.onPopup { extraWindows++ }
+        exportPdf()
+        // The second print rewrites the same window, which drops the first document's marker.
+        printWindow.waitForFunction("() => document.documentElement.dataset.firstPrint !== 'yes' && document.querySelectorAll('section, .slide, img, h1').length > 0")
+        assertEquals(0, extraWindows, "Printing again opened another window")
+
+        printWindow.waitForClose { page.reload() }
+        assertTrue(pageErrors.isEmpty(), "Print window control produced errors: $pageErrors")
+    }
+
+    /** Chooses Export → Export PDF Presentation in the Studio top bar. */
+    private fun exportPdf() {
+        awaitIdle()
+        page.mouse().click(EXPORT_MENU_X, EXPORT_MENU_Y)
+        page.waitForTimeout(400.0) // the menu animates open
+        awaitIdle()
+        page.mouse().click(EXPORT_PDF_ITEM_X, EXPORT_PDF_ITEM_Y)
+    }
+
+    /**
+     * Waits until the page's thread is idle. A click on a button inside a tooltip while the page is
+     * still busy is handled late enough to count as a long press, which the tooltip takes.
+     */
+    private fun awaitIdle() {
+        page.waitForFunction("() => new Promise(resolve => requestIdleCallback(() => resolve(true)))")
+    }
+
+    /**
+     * Presses [key] on the deck until [window] closes. Used where nothing in the page signals that
+     * the presenter view is up; a key pressed before then is harmless in the editor.
+     */
+    private fun pressUntilClosed(window: com.microsoft.playwright.Page, key: String) {
+        repeat(20) {
+            if (window.isClosed) return
+            page.keyboard().press(key)
+            page.waitForTimeout(500.0)
+        }
+        assertTrue(window.isClosed, "Pressing $key never closed the window")
+    }
+
+    private companion object {
+        /** "Presenter View" in the Studio top bar at a 1440×960 viewport. */
+        const val PRESENTER_VIEW_BUTTON_X = 1257.0
+        const val PRESENTER_VIEW_BUTTON_Y = 73.0
+        /** "Export" in the Studio top bar, and its "Export PDF Presentation" entry, at 1440×960. */
+        const val EXPORT_MENU_X = 567.0
+        const val EXPORT_MENU_Y = 73.0
+        const val EXPORT_PDF_ITEM_X = 640.0
+        const val EXPORT_PDF_ITEM_Y = 172.0
+    }
 }
