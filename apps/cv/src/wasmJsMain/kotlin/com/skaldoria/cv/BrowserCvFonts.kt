@@ -1,4 +1,4 @@
-@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+@file:OptIn(ExperimentalWasmJsInterop::class)
 package com.skaldoria.cv
 
 import androidx.compose.ui.text.font.FontFamily

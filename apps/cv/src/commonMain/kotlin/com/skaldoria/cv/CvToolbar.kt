@@ -1,7 +1,6 @@
 package com.skaldoria.cv
 
 import com.skaldoria.platform.name
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TooltipAnchorPosition
