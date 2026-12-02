@@ -71,9 +71,15 @@ fun SuiteWorkspace() {
     LaunchedEffect(state.currentSlideIndex) { updateSlideHash(state.currentSlideIndex) }
     LaunchedEffect(state.markdownText, state.currentSlideIndex, state.currentTheme, state.transition,
         state.isBlackoutActive, state.isWhiteoutActive, state.currentSlideStrokes) { audience.publish(state) }
+    // Read here, not inside SideEffect: a SideEffect does not subscribe to what it reads, so
+    // starting a presentation never re-ran it and the suite bar stayed over the deck.
+    val presentingInThisTab = state.isFullscreen && !state.isPresenterModeActive
+    val slideIndex = state.currentSlideIndex
+    val slideCount = state.slides.size
+    val slideTitle = state.currentSlide?.title.orEmpty()
     SideEffect {
-        routeChrome(routing.tool.path, state.isFullscreen && !state.isPresenterModeActive)
-        publishStatus(state.currentSlideIndex, state.slides.size, state.currentSlide?.title.orEmpty())
+        routeChrome(routing.tool.path, presentingInThisTab)
+        publishStatus(slideIndex, slideCount, slideTitle)
     }
     PersistSuiteDrafts(session)
 

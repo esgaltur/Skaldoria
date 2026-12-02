@@ -62,6 +62,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its exporters), `core/platform` (file access) and `core/work` (background jobs).
 
 ### Fixed
+- **Presenting in the browser could leave you stuck in the deck.** Hovering any toolbar button
+  showed a tooltip that took the keyboard and never gave it back, and a clicked toolbar button
+  took the keyboard away when the toolbar faded. Either way the arrow keys and Escape stopped
+  working, with the toolbar hidden. Tooltips in every app and the presenting toolbar no longer
+  take keyboard focus. The suite bar now also hides while presenting, and the deck fills the
+  space it leaves.
 - **Presentation windows piled up and outlived the talk.** Starting Presenter View again, or
   choosing Audience window, opened another stage window each time, and every print opened a new
   tab. The browser suite now keeps one window per purpose, brings it to the front when asked

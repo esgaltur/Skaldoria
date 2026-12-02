@@ -285,6 +285,54 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
     }
 
     @Test
+    fun `presenting from the Studio fills the window, keeps the keyboard and Escape returns to the editor`() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/studio&slide=1")
+        page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaSuiteAction")
+        awaitIdle()
+        page.mouse().click(PRESENT_BUTTON_X, PRESENT_BUTTON_Y)
+        page.waitForFunction("() => document.body.classList.contains('presenting')")
+        // The suite bar is gone and the deck takes its space instead of leaving a band.
+        page.waitForFunction("""() => {
+            // Compose draws into a canvas inside a shadow root below the app area.
+            const find = node => {
+                if (!node) return null;
+                if (node.tagName === 'CANVAS') return node;
+                for (const child of [...node.children, ...(node.shadowRoot ? [node.shadowRoot] : [])]) {
+                    const found = find(child);
+                    if (found) return found;
+                }
+                return null;
+            };
+            const surface = find(document.getElementById('skaldoria-root'));
+            return surface && Math.abs(surface.getBoundingClientRect().height - innerHeight) < 2;
+        }""")
+        awaitIdle()
+        page.keyboard().press("ArrowRight")
+        page.waitForFunction("() => document.body.dataset.slideIndex === '1'")
+
+        // Hovering and clicking the toolbar showed a tooltip that took the keyboard for good.
+        page.mouse().move(TOOLBAR_NEXT_X - 20, TOOLBAR_Y - 200)
+        page.mouse().move(TOOLBAR_NEXT_X, TOOLBAR_Y)
+        page.waitForTimeout(400.0) // the toolbar fades in
+        page.mouse().click(TOOLBAR_NEXT_X, TOOLBAR_Y)
+        page.waitForFunction("() => document.body.dataset.slideIndex === '2'")
+        page.waitForTimeout(TOOLBAR_TOOLTIP_WAIT)
+        page.keyboard().press("ArrowRight")
+        page.waitForFunction("() => document.body.dataset.slideIndex === '3'")
+
+        // And once the toolbar has faded away under an idle pointer.
+        page.mouse().move(TOOLBAR_NEXT_X, TOOLBAR_Y - 400)
+        page.waitForTimeout(TOOLBAR_FADE_WAIT)
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-presenting.png").toPath()))
+        page.keyboard().press("ArrowLeft")
+        page.waitForFunction("() => document.body.dataset.slideIndex === '2'")
+        page.keyboard().press("Escape")
+        page.waitForFunction("() => !document.body.classList.contains('presenting')")
+        assertTrue(pageErrors.isEmpty(), "Presenting produced errors: $pageErrors")
+    }
+
+    @Test
     fun `printing again reuses the print window and the window closes with the page`() {
         page.setViewportSize(1440, 960)
         page.navigate("$baseUrl/index.html#/studio")
@@ -339,6 +387,15 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
         /** "Presenter View" in the Studio top bar at a 1440×960 viewport. */
         const val PRESENTER_VIEW_BUTTON_X = 1257.0
         const val PRESENTER_VIEW_BUTTON_Y = 73.0
+        /** "Present" in the Studio top bar at 1440×960. */
+        const val PRESENT_BUTTON_X = 1376.0
+        const val PRESENT_BUTTON_Y = 73.0
+        /** "Next slide" on the presenting toolbar at 1440×960, and long enough for the toolbar to fade. */
+        const val TOOLBAR_NEXT_X = 545.0
+        const val TOOLBAR_Y = 914.0
+        const val TOOLBAR_FADE_WAIT = 3500.0
+        /** Long enough for a hovered toolbar button's tooltip to appear. */
+        const val TOOLBAR_TOOLTIP_WAIT = 1500.0
         /** "Export" in the Studio top bar, and its "Export PDF Presentation" entry, at 1440×960. */
         const val EXPORT_MENU_X = 567.0
         const val EXPORT_MENU_Y = 73.0

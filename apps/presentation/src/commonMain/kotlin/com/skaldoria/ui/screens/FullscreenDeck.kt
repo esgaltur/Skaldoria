@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -235,6 +236,10 @@ fun FullscreenDeck(
         ) {
         Row(
             modifier = Modifier
+                // The toolbar is for the pointer; every action on it also has a key. Its buttons
+                // must not take focus: a clicked button kept it, and when the toolbar faded out
+                // the focus went with it, leaving the deck deaf to every key, Escape included.
+                .focusProperties { canFocus = false }
                 .padding(bottom = 24.dp)
                 .shadow(12.dp, CircleShape)
                 .clip(CircleShape)

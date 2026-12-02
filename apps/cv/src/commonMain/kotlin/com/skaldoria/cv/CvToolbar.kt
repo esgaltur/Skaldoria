@@ -592,6 +592,9 @@ private fun Tooltip(title: String, detail: String?, content: @Composable () -> U
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         state = rememberTooltipState(),
+        // A hover hint must not take the keyboard. Focusable by default, the tooltip took focus
+        // whenever it appeared and never gave it back, so shortcuts went nowhere afterwards.
+        focusable = false,
         tooltip = {
             Surface(
                 color = MaterialTheme.colorScheme.inverseSurface,

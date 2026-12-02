@@ -28,6 +28,9 @@ fun AppTooltip(
         // `rememberPlainTooltipPositionProvider` is deprecated in favour of this one, which
         // takes the anchor position explicitly; `Above` is the plain-tooltip default.
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        // A hover hint must not take the keyboard. Focusable by default, the tooltip took focus
+        // whenever it appeared and never gave it back, so shortcuts went nowhere afterwards.
+        focusable = false,
         tooltip = {
             Surface(
                 shape = RoundedCornerShape(6.dp),
