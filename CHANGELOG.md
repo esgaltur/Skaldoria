@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pixel's exact coverage of the nearest dot, so dots stay smooth at every zoom, hold still while
   panning, and fade in as you zoom out instead of popping. It replaces one draw call per dot,
   which reached thousands per frame when zoomed out.
+- **Ending a talk pauses the talk timer.** Leaving the deck or the speaker console used to leave
+  the clock running while you edited, so the next run started minutes behind and pacing said you
+  were late from the first slide. Presenting again carries on from where the talk stopped; Reset
+  in the speaker console still starts from zero.
 - **Upgraded the build toolchain and runtime to Java 25.** All Gradle convention plugins, the
   Gradle daemon JVM toolchain (`gradle/gradle-daemon-jvm.properties`), IDE project settings, and CI
   workflows now target JDK 25, with `--enable-native-access=ALL-UNNAMED` configured for Skiko
@@ -62,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its exporters), `core/platform` (file access) and `core/work` (background jobs).
 
 ### Fixed
+- **The audience saw only the first pen stroke on each slide.** Later strokes, and undo, changed
+  the slide's strokes without telling anything that showed them, so the audience's view kept the
+  first stroke alone and never lost an undone one.
 - **Presenting in the browser could leave you stuck in the deck.** Hovering any toolbar button
   showed a tooltip that took the keyboard and never gave it back, and a clicked toolbar button
   took the keyboard away when the toolbar faded. Either way the arrow keys and Escape stopped
