@@ -265,8 +265,10 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
         // A window that is already open is reused by the presenter view, and still closed on leaving.
         val stage = page.waitForPopup { toggle.click() }
-        // The stage boots on the presenter page's thread; a click meanwhile lands as a long press.
+        // The stage boots and draws its first slide on the presenter page's thread; a click
+        // meanwhile lands as a long press, so wait for both and then for the thread to go idle.
         stage.waitForFunction("() => document.body.dataset.slideCount")
+        awaitIdle()
         var extraWindows = 0
         page.onPopup { extraWindows++ }
         page.mouse().click(PRESENTER_VIEW_BUTTON_X, PRESENTER_VIEW_BUTTON_Y)
