@@ -15,17 +15,22 @@ import com.skaldoria.core.models.AnnotationStroke
  */
 class AnnotationLayer {
 
-    private val strokesBySlide = mutableStateMapOf<Int, MutableList<AnnotationStroke>>()
+    /**
+     * Each change replaces the slide's list rather than editing it. The map can observe an entry
+     * being replaced but not a list it holds changing, so editing in place reached the audience
+     * window with a slide's first stroke only, and never with an undo.
+     */
+    private val strokesBySlide = mutableStateMapOf<Int, List<AnnotationStroke>>()
 
-    fun strokesFor(slideIndex: Int): List<AnnotationStroke> = strokesBySlide[slideIndex] ?: emptyList()
+    fun strokesFor(slideIndex: Int): List<AnnotationStroke> = strokesBySlide[slideIndex].orEmpty()
 
     fun add(slideIndex: Int, stroke: AnnotationStroke) {
-        strokesBySlide.getOrPut(slideIndex) { mutableListOf() }.add(stroke)
+        strokesBySlide[slideIndex] = strokesFor(slideIndex) + stroke
     }
 
     fun undo(slideIndex: Int) {
         val strokes = strokesBySlide[slideIndex] ?: return
-        if (strokes.isNotEmpty()) strokes.removeAt(strokes.size - 1)
+        if (strokes.isNotEmpty()) strokesBySlide[slideIndex] = strokes.dropLast(1)
     }
 
     fun clear(slideIndex: Int) {

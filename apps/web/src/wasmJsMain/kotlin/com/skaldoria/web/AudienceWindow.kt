@@ -57,14 +57,23 @@ class AudienceWindowBridge {
         closeAudienceChannel()
     }
 
-    fun publish(state: PresentationState) {
+    /**
+     * Sends the stage everything it shows, again whenever any of it changes, until cancelled.
+     * The flow re-reads whatever [stageSnapshot] reads, so a field added there is sent without a
+     * list of triggers to keep in step.
+     */
+    suspend fun mirror(state: PresentationState) {
+        snapshotFlow { stageSnapshot(state) }.collect { publishAudience(channel, it) }
+    }
+
+    private fun stageSnapshot(state: PresentationState): String {
         val strokes = state.currentSlideStrokes.joinToString(",", "[", "]") { stroke ->
             "{\"color\":${stroke.color.toArgb()},\"width\":${stroke.strokeWidth},\"points\":[" +
                 stroke.points.joinToString(",") { "[${it.x},${it.y}]" } + "]}"
         }
-        publishAudience(channel, "{\"markdown\":${Json.string(state.markdownText)},\"theme\":${Json.string(state.currentTheme.id)}," +
+        return "{\"markdown\":${Json.string(state.markdownText)},\"theme\":${Json.string(state.currentTheme.id)}," +
             "\"baseDir\":${Json.string(state.deckBaseDir?.absolutePath.orEmpty())},\"index\":${state.currentSlideIndex},\"transition\":${Json.string(state.transition.name)}," +
-            "\"black\":${state.isBlackoutActive},\"white\":${state.isWhiteoutActive},\"strokes\":$strokes}")
+            "\"black\":${state.isBlackoutActive},\"white\":${state.isWhiteoutActive},\"strokes\":$strokes}"
     }
 }
 

@@ -57,7 +57,7 @@ fun SuiteWorkspace() {
     LaunchedEffect(Unit) {
         val remote = queryValue("deck")
         if (remote.isNotEmpty()) {
-            try { state.loadMarkdownFromFile(remote, browserFetch(remote)); state.isFullscreen = true }
+            try { state.loadMarkdownFromFile(remote, browserFetch(remote)); state.startPresenting() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) { session.error = "Could not load deck: ${failure.message}" }
         }
@@ -69,8 +69,7 @@ fun SuiteWorkspace() {
     }
     LaunchedEffect(audience.isOpen) { markAudienceButton(audience.isOpen) }
     LaunchedEffect(state.currentSlideIndex) { updateSlideHash(state.currentSlideIndex) }
-    LaunchedEffect(state.markdownText, state.currentSlideIndex, state.currentTheme, state.transition,
-        state.isBlackoutActive, state.isWhiteoutActive, state.currentSlideStrokes) { audience.publish(state) }
+    LaunchedEffect(audience) { audience.mirror(state) }
     // Read here, not inside SideEffect: a SideEffect does not subscribe to what it reads, so
     // starting a presentation never re-ran it and the suite bar stayed over the deck.
     val presentingInThisTab = state.isFullscreen && !state.isPresenterModeActive
@@ -85,13 +84,16 @@ fun SuiteWorkspace() {
 
     MaterialTheme {
         Box(Modifier.fillMaxSize().onKeyEvent { event ->
-            when {
-                routing.tool == SuiteTool.Studio && state.isPresenterModeActive -> DeckKeyHandler.handle(event, state, DeckSurface.Console, state::endPresenting)
-                routing.tool == SuiteTool.Studio && state.isFullscreen -> DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::endPresenting)
-                routing.tool == SuiteTool.Studio -> handleStudioKey(event, state)
-                routing.tool == SuiteTool.Writer -> session.writer.handleWindowKeyEvent(event, session.writerFiles::open, session.writerFiles::save)
-                routing.tool == SuiteTool.Canvas -> session.canvas.handleKeyEvent(event)
-                else -> false
+            when (routing.tool) {
+                SuiteTool.Studio -> when {
+                    state.isPresenterModeActive -> DeckKeyHandler.handle(event, state, DeckSurface.Console, state::endPresenting)
+                    state.isFullscreen -> DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::endPresenting)
+                    else -> handleStudioKey(event, state)
+                }
+                SuiteTool.Writer -> session.writer.handleWindowKeyEvent(event, session.writerFiles::open, session.writerFiles::save)
+                SuiteTool.Canvas -> session.canvas.handleKeyEvent(event)
+                // The CV workspace handles its own keys.
+                SuiteTool.Cv -> false
             }
         }) {
             savedViews.SaveableStateProvider(routing.tool.path) {
