@@ -22,7 +22,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Upload failed' }
     & ssh @sshOptions "root@$PiHost" "mkdir -p /opt/skaldoria-relay/releases/$releaseId"
     if ($LASTEXITCODE -ne 0) { throw 'Could not stage relay' }
-    & scp @sshOptions services/relay/server.py services/relay/session_store.py services/relay/portals.py services/relay/skaldoria-relay.service services/relay/nginx-skaldoria.conf "root@${PiHost}:/opt/skaldoria-relay/releases/$releaseId/"
+    & scp @sshOptions services/relay/server.py services/relay/session_store.py services/relay/portals.py services/relay/skaldoria-relay.service services/relay/nginx-skaldoria.conf services/relay/nginx-skaldoria-http.conf services/relay/nginx-skaldoria-headers.conf "root@${PiHost}:/opt/skaldoria-relay/releases/$releaseId/"
     if ($LASTEXITCODE -ne 0) { throw 'Relay upload failed' }
     $remoteScript = @'
 set -eu
@@ -40,14 +40,35 @@ if [ -n "$old_web" ] && [ -d "$old_web/workers" ]; then
     cp -a --update=none "$old_web/workers/." "$web/workers/"
     find "$old_web" -maxdepth 1 -name '*.wasm' -exec cp --update=none {} "$web/" \;
 fi
+# Windows tar records every file as 666 and every folder as 777, and root keeps those modes when
+# it unpacks. The public site's code must be writable by root alone.
+chown -R root:root "$web"
+chmod -R u=rwX,go=rX "$web"
+if [ -n "$(find "$web" ! -type l -perm -o+w)" ]; then echo 'The release is still world-writable' >&2; exit 1; fi
 site_config=$(readlink -f /etc/nginx/sites-enabled/skaldoria)
 case "$site_config" in /etc/nginx/sites-enabled/skaldoria|/etc/nginx/sites-available/skaldoria) ;; *) exit 1 ;; esac
 mkdir -p /var/backups/skaldoria
 backup_config=/var/backups/skaldoria/nginx-$release.conf
 cp "$site_config" "$backup_config"
+# The site's rate-limit zone and header snippet live outside the site file; each is backed up, or
+# removed again on rollback when this release is the first to install it.
+http_config=/etc/nginx/conf.d/skaldoria-http.conf
+headers_config=/etc/nginx/snippets/skaldoria-headers.conf
+backup_http=/var/backups/skaldoria/http-$release.conf
+backup_headers=/var/backups/skaldoria/headers-$release.conf
+if [ -f "$http_config" ]; then cp "$http_config" "$backup_http"; fi
+if [ -f "$headers_config" ]; then cp "$headers_config" "$backup_headers"; fi
+restore_nginx() {
+    cp "$backup_config" "$site_config"
+    if [ -f "$backup_http" ]; then cp "$backup_http" "$http_config"; else rm -f "$http_config"; fi
+    if [ -f "$backup_headers" ]; then cp "$backup_headers" "$headers_config"; else rm -f "$headers_config"; fi
+}
+mkdir -p /etc/nginx/snippets
+cp "$relay/nginx-skaldoria-http.conf" "$http_config"
+cp "$relay/nginx-skaldoria-headers.conf" "$headers_config"
 cp "$relay/nginx-skaldoria.conf" "$site_config"
 if ! nginx -t; then
-    cp "$backup_config" "$site_config"
+    restore_nginx
     exit 1
 fi
 ln -s "$web" /var/www/skaldoria-current.next
@@ -70,7 +91,7 @@ done
 if [ "$healthy" != true ]; then
     if [ -n "$old_web" ]; then ln -sfn "$old_web" /var/www/skaldoria-current; fi
     if [ -n "$old_relay" ]; then ln -sfn "$old_relay" /opt/skaldoria-relay/current; systemctl restart skaldoria-relay; fi
-    cp "$backup_config" "$site_config"
+    restore_nginx
     systemctl reload nginx
     exit 1
 fi

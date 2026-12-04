@@ -105,6 +105,51 @@ The script stages versioned releases, checks Python and nginx configuration, swi
 and probes relay health. It retains the previous site and a configuration backup for rollback.
 The existing Mantis service is not restarted. The site remains on port 8090.
 
+### Public site: skaldoria.app
+
+The public reaches the same site through a Cloudflare Tunnel, set up like TengenGo's and Twin
+Circuit's. It is remotely managed: the tunnel `skaldoria` and its route live in the Cloudflare
+dashboard (Zero Trust → Networks → Tunnels). On the Pi, `cloudflared-skaldoria.service`
+([unit](../services/tunnel/cloudflared-skaldoria.service)) runs it, hardened, with its token in
+`/etc/cloudflared/skaldoria.token` (root, 0600). Nothing on the Pi listens for the internet.
+cloudflared itself updates through apt, from Cloudflare's package repository.
+
+Mantis stays on the LAN. The tunnel serves `skaldoria.app → HTTP 127.0.0.1:8090`, plus any
+other sites listed in a local file outside this repository
+(`%USERPROFILE%\.skaldoria\tunnel-routes.psd1`, e.g. `@{ 'example.org' = 'http://127.0.0.1:3100' }`),
+each from its own loopback port, with 404 for anything else. `tunnel.ps1` reads the routes the
+connector last received and flags any route not on that list. `-Install` also refuses to run if
+another nginx site listens on port 8090.
+
+Setting it up, or changing its token:
+
+1. In the dashboard, create the tunnel (Cloudflared, named `skaldoria`), or refresh its token.
+2. Run the install command it shows on the Pi, or keep just the token to paste in step 3.
+3. Run `./scripts/tunnel.ps1 -Install`. It moves the token into the hardened service and removes
+   the stock `cloudflared.service`, or asks for the token at a hidden prompt.
+4. In the dashboard, add the public hostname `skaldoria.app`, service HTTP, URL `127.0.0.1:8090`.
+   Cloudflare creates the DNS record.
+
+```powershell
+./scripts/tunnel.ps1            # status: the service, its routes, public health
+./scripts/tunnel.ps1 -Install   # run the tunnel in the hardened service, or change its token
+./scripts/tunnel.ps1 -Remove    # stop it and delete its token from the Pi
+```
+
+`deploy-web.ps1` installs what the public site relies on:
+
+- **Visitor addresses.** nginx reads `CF-Connecting-IP`, trusted only from loopback, where the
+  tunnel connects. A LAN client can't claim another address.
+- **The relay's rate limit:** 100 requests a second per address, with a burst of 200
+  (`/etc/nginx/conf.d/skaldoria-http.conf`). An audience behind one venue address polls about
+  1.25 times a second each, so this serves a room of about 80 on one address.
+- **Headers** on everything the site serves (`/etc/nginx/snippets/skaldoria-headers.conf`):
+  `nosniff`, `Referrer-Policy: no-referrer`, because presenter and audience links carry a
+  capability, and `frame-ancestors 'self'`.
+
+The relay holds at most 32 sessions for up to 4 hours each. On the public site, anyone can fill
+those slots and lock presenters out of the phone remote and audience portal until they expire.
+
 ## Verification
 
 ```powershell

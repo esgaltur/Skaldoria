@@ -1,0 +1,47 @@
+# The Cloudflare Tunnel that serves skaldoria.app from this Pi: skaldoria.app -> http://127.0.0.1:8090.
+# It connects out to Cloudflare; nothing here listens for the internet. The tunnel is remotely
+# managed: its route lives in Cloudflare. Hardened like TengenGo's and Twin Circuit's tunnels.
+#
+# The token is a secret: it lives only in /etc/cloudflared/skaldoria.token (root, 0600), installed
+# by scripts/tunnel.ps1, and reaches cloudflared as a systemd credential, never on a command line or
+# in this file.
+[Unit]
+Description=Cloudflare Tunnel for skaldoria.app
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+LoadCredential=token:/etc/cloudflared/skaldoria.token
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run --token-file ${CREDENTIALS_DIRECTORY}/token
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=60s
+
+# It needs the network and nothing else of this machine.
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
