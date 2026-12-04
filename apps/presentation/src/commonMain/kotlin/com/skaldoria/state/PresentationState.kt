@@ -160,9 +160,13 @@ class PresentationState(
 
     override var currentTheme by mutableStateOf<PresentationTheme>(BuiltinThemes.SkaldoriaDark)
 
+    /** The deck is on screen. Changed only by [startPresenting] and [endPresenting]. */
     var isFullscreen by mutableStateOf(false)
+        private set
 
+    /** The speaker console drives the deck. Changed only with [isFullscreen], so neither outlives the other. */
     var isPresenterModeActive by mutableStateOf(false)
+        private set
 
     /** Slide search. Opened per window — see [SurfaceOverlay]. */
     override val commandPalette = SurfaceOverlay()
@@ -309,9 +313,11 @@ class PresentationState(
     override fun exitFullscreen() = endPresenting()
     /**
      * Ends the talk however it is left: the speaker console and the deck the audience sees close
-     * together, so leaving one never strands the other.
+     * together, so leaving one never strands the other. The talk clock pauses, so time back in the
+     * editor isn't counted against the talk, and presenting again carries on from where it stopped.
      */
     fun endPresenting() {
+        if (isTimerRunning) toggleTimer()
         isPresenterModeActive = false
         isFullscreen = false
     }
@@ -1194,12 +1200,8 @@ class PresentationState(
         if (!isTimerRunning) toggleTimer()
         isBlackoutActive = false
         isWhiteoutActive = false
-        if (presenterMode) {
-            isPresenterModeActive = true
-            isFullscreen = true
-        } else {
-            isFullscreen = true
-        }
+        if (presenterMode) isPresenterModeActive = true
+        isFullscreen = true
     }
 
     // ------------------------------------------------------------------

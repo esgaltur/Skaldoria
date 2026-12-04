@@ -2,6 +2,8 @@ package com.skaldoria.state
 
 import com.skaldoria.PresentationStateTestBase
 import com.skaldoria.core.models.AnnotationStroke
+import com.skaldoria.core.pacing.TalkTimer
+import com.skaldoria.markdown.models.PacingStatus
 import com.skaldoria.theme.BuiltinThemes
 import androidx.compose.ui.text.TextRange
 import kotlin.test.Test
@@ -115,8 +117,7 @@ class PresentationStateTest : PresentationStateTestBase() {
         assertFalse(state.isPresenterModeActive)
         assertTrue(state.isTimerRunning)
 
-        state.isFullscreen = false
-        state.isPresenterModeActive = false
+        state.endPresenting()
 
         state.startPresenting(presenterMode = true)
         assertTrue(state.isPresenterModeActive)
@@ -142,6 +143,28 @@ class PresentationStateTest : PresentationStateTestBase() {
         state.exitFullscreen()
 
         assertFalse(state.isPresenterModeActive, "the speaker console outlived the deck")
+    }
+
+    @Test
+    fun `the talk clock pauses when the talk ends and carries on when it resumes`() {
+        var now = 0L
+        val second = 1_000_000_000L
+        val timer = TalkTimer(nanoTime = { now })
+        val state = presentationState(timer = timer)
+        try {
+            state.startPresenting()
+            now += 60 * second
+            state.endPresenting()
+
+            now += 20 * 60 * second // editing between the rehearsal and the talk
+            assertFalse(state.isTimerRunning, "the clock kept running after the talk ended")
+
+            state.startPresenting()
+            now += 30 * second
+            assertEquals(90L, timer.currentElapsedSeconds(), "only time spent presenting counts")
+        } finally {
+            timer.dispose()
+        }
     }
 
     @Test
@@ -221,7 +244,7 @@ class PresentationStateTest : PresentationStateTestBase() {
         )
 
         assertEquals(4, state.slides.size)
-        assertEquals(com.skaldoria.markdown.models.PacingStatus.OFF, state.pacingStatus)
+        assertEquals(PacingStatus.OFF, state.pacingStatus)
 
         // Set target talk duration: 20 minutes = 1200 seconds -> 300s per slide
         state.setTargetDuration(20)

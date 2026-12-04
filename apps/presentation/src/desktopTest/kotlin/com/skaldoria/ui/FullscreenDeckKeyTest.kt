@@ -11,6 +11,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import com.skaldoria.PresentationStateTestBase
+import com.skaldoria.core.pacing.TalkTimer
 import com.skaldoria.core.presentation.HudVisibility
 import com.skaldoria.state.PresentationState
 import com.skaldoria.ui.screens.FullscreenDeck
@@ -66,10 +67,11 @@ class FullscreenDeckKeyTest : PresentationStateTestBase() {
 
     private fun freshState(): PresentationState {
         val job = Job().also { backgroundJobs += it }
-        return presentationState(backgroundContext = job).apply {
+        // The talk clock ticks in the same job, so it stops with the test.
+        return presentationState(backgroundContext = job, timer = TalkTimer(context = job)).apply {
             updateMarkdown("# One\n\n- a\n\n---\n\n# Two\n\n- b\n\n---\n\n# Three\n\n- c\n")
             showWelcome = false
-            isFullscreen = true
+            startPresenting()
         }
     }
 
@@ -169,12 +171,12 @@ class FullscreenDeckKeyTest : PresentationStateTestBase() {
         height = 720,
         density = Density(1f)
     ) {
-        PresenterView(state = state, onClose = { state.isPresenterModeActive = false })
+        PresenterView(state = state, onClose = state::endPresenting)
     }
 
     @Test
     fun `H cycles the toolbar from the speaker console`() {
-        val state = freshState().apply { isPresenterModeActive = true }
+        val state = freshState().apply { startPresenting(presenterMode = true) }
         val scene = console(state)
         try {
             scene.render(0L)
@@ -190,7 +192,7 @@ class FullscreenDeckKeyTest : PresentationStateTestBase() {
 
     @Test
     fun `the speaker console advances the deck`() {
-        val state = freshState().apply { isPresenterModeActive = true }
+        val state = freshState().apply { startPresenting(presenterMode = true) }
         val scene = console(state)
         try {
             scene.render(0L)
@@ -210,7 +212,7 @@ class FullscreenDeckKeyTest : PresentationStateTestBase() {
 
     @Test
     fun `the speaker console blanks the screen`() {
-        val state = freshState().apply { isPresenterModeActive = true }
+        val state = freshState().apply { startPresenting(presenterMode = true) }
         val scene = console(state)
         try {
             scene.render(0L)
