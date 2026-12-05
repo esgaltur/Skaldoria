@@ -150,10 +150,51 @@ Setting it up, or changing its token:
 The relay holds at most 32 sessions for up to 4 hours each. On the public site, anyone can fill
 those slots and lock presenters out of the phone remote and audience portal until they expire.
 
+### Accounts
+
+`services/accounts` is the accounts service for 1.5.0 ([plan](ACCOUNTS_PLAN.md)). It is a Rust
+program (axum, SQLite compiled in), and nginx serves it at `/api/`. It provides `GET /api/health`,
+`GET /api/me`, Google OAuth 2.0 + PKCE sign-in (`GET /api/auth/google`,
+`GET /api/auth/google/callback`), and `POST /api/auth/logout` with `__Host-` session cookies. Its
+database is `/var/lib/skaldoria-accounts/accounts.db`, and its schema migrates at startup.
+
+Run it locally (from the repository root):
+
+```powershell
+cargo run --manifest-path services/accounts/Cargo.toml -- --database build/accounts.db
+# Then: http://127.0.0.1:8099/api/health
+```
+
+Deploy it to Pi 29 (needs Docker, which builds the Pi's 64-bit ARM binary):
+
+```powershell
+./scripts/deploy-accounts.ps1
+```
+
+Configure Google OAuth credentials on Pi 29 (verifies them with Google first, then encrypts them
+with `systemd-creds` into `/etc/skaldoria` and installs a systemd drop-in):
+
+```powershell
+./scripts/configure-accounts.ps1             # status: credentials, service, /api/me
+./scripts/configure-accounts.ps1 -Install    # prompt for client id & secret, verify, install
+./scripts/configure-accounts.ps1 -Remove     # remove credentials and revert to loopback-only
+```
+
+If the service doesn't come back healthy with the new credentials, `-Install` removes its drop-in
+again. The service then runs without sign-in, rather than taking `/api/` down.
+
+The deploy script tests the service, builds it, and stages a versioned release. Before switching, it
+stops the service and copies the database to `/var/backups/skaldoria`. If the new release isn't
+healthy within 10 s, the previous release and that copy come back. The service runs as
+`skaldoria-accounts.service`: a dynamic user on `127.0.0.1:8099`, sandboxed, and allowed to reach
+loopback only until `configure-accounts.ps1 -Install` adds the Google credentials drop-in. Sign-in
+is active on `skaldoria.app` only; LAN visits continue without accounts. nginx limits `/api/` to 10
+requests a second per address, with a burst of 20.
+
 ## Verification
 
 ```powershell
-./scripts/verify.ps1
+./scripts/verify.ps1          # includes the accounts service's tests, clippy and rustfmt
 python -m unittest discover -s services/relay -v
 ```
 

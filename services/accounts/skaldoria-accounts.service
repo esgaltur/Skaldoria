@@ -1,0 +1,50 @@
+# Skaldoria accounts: sign-in and synced drafts for skaldoria.app (docs/ACCOUNTS_PLAN.md).
+# It listens on loopback only; nginx on port 8090 serves it at /api/, to the LAN directly and to
+# the public through the Cloudflare Tunnel. Its database is the one file in its state directory,
+# /var/lib/skaldoria-accounts. Installed by scripts/deploy-accounts.ps1.
+[Unit]
+Description=Skaldoria accounts
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=/opt/skaldoria-accounts/current/skaldoria-accounts --listen 127.0.0.1:8099 --database ${STATE_DIRECTORY}/accounts.db
+StateDirectory=skaldoria-accounts
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=3s
+
+# It needs its state directory and loopback, nothing else of this machine.
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Loopback only, until sign-in has to reach Google.
+IPAddressAllow=localhost
+IPAddressDeny=any
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

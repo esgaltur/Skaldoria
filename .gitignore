@@ -40,3 +40,6 @@ scratch/
 
 # Python bytecode from the relay service
 __pycache__/
+
+# The accounts service's Cargo output
+services/accounts/target/

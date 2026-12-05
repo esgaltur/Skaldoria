@@ -1,0 +1,31 @@
+[package]
+name = "skaldoria-accounts"
+version = "1.5.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Skaldoria accounts: sign-in and synced drafts for skaldoria.app"
+license = "MIT"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+base64 = "0.22"
+getrandom = "0.3"
+# Google's two sign-in endpoints over TLS: rustls with ring and Mozilla's roots built in, so it
+# relies on no certificate store on the Pi.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# SQLite compiled in, so the Pi needs no system library and every build has the same SQLite.
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+
+[dev-dependencies]
+# The tests' stand-in for Google reads the token request as a form.
+axum = { version = "0.8", default-features = false, features = ["form"] }
+serde_json = "1"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+strip = true

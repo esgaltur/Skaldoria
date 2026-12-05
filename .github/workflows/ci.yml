@@ -121,3 +121,23 @@ jobs:
             apps/canvas/build/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  accounts:
+    name: Accounts service (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/accounts
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The runner's preinstalled stable Rust, with clippy and rustfmt; the same three checks as
+      # step 3 of scripts/verify.ps1.
+      - name: Test
+        run: cargo test --locked
+      - name: Lint with warnings as errors
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Check formatting
+        run: cargo fmt --check
