@@ -95,6 +95,8 @@ if [ "$healthy" != true ]; then
     systemctl reload nginx
     exit 1
 fi
+# A failed deploy leaves its upload here, to look at; a live one doesn't need it.
+rm -f "/tmp/skaldoria-web-$release.tgz" "/tmp/deploy-web-$release.sh"
 printf '\nRelease %s is live on port 8090\n' "$release"
 '@
     $scriptFile = Join-Path $projectRoot "build/deploy-web-$releaseId.sh"
