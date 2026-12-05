@@ -1,0 +1,11 @@
+# Runs skaldoria-accounts-prune.service once a day. Installed by scripts/deploy-accounts.ps1.
+[Unit]
+Description=Daily deletion of old Skaldoria accounts database copies
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

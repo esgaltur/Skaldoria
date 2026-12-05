@@ -1,4 +1,4 @@
-# Skaldoria accounts: sign-in and synced drafts for skaldoria.app (docs/ACCOUNTS_PLAN.md).
+# Skaldoria accounts: sign-in and the account page for skaldoria.app (docs/ACCOUNTS_PLAN.md).
 # It listens on loopback only; nginx on port 8090 serves it at /api/, to the LAN directly and to
 # the public through the Cloudflare Tunnel. Its database is the one file in its state directory,
 # /var/lib/skaldoria-accounts. Installed by scripts/deploy-accounts.ps1.

@@ -1,5 +1,8 @@
 package com.skaldoria.browser
 
+import com.microsoft.playwright.Page
+import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import com.microsoft.playwright.options.WaitForSelectorState
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterAll
@@ -7,6 +10,7 @@ import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeAll
 import java.io.File
 import java.net.InetSocketAddress
+import java.util.regex.Pattern
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -193,7 +197,8 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
         page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-writer.png").toPath()))
         val initial = page.evaluate("() => window.__skaldoriaDocuments.writer") as String
         assertTrue(initial.contains("Welcome to Skaldoria Writer"))
-        page.mouse().click(430.0, 268.0)
+        // Inside the Writer's 850dp text column, which is centred in the space beside the outline.
+        page.mouse().click(600.0, 268.0)
         page.keyboard().press("ControlOrMeta+A")
         page.keyboard().insertText("# Browser editing\n\nTyped from Chromium.")
         page.waitForFunction("() => (localStorage.getItem('skaldoria.draft.writer') || '').includes('Typed from Chromium.')")
@@ -385,46 +390,56 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
     fun `suite bar shows account sign-in when available and signs out cleanly`() {
         Assumptions.assumeTrue(server != null, "Requires local test server to fake /api/me")
         page.setViewportSize(1280, 720)
+        // The control is Kotlin in the suite's Wasm, so it answers once the suite has booted;
+        // aria-busy turns false when the accounts service has.
+        val answered = Page.WaitForSelectorOptions().setState(WaitForSelectorState.ATTACHED).setTimeout(60_000.0)
+        fun open(url: String) {
+            page.navigate(url)
+            page.waitForSelector("#account-control[aria-busy='false']", answered)
+        }
         try {
-            // When the accounts API is absent (or reports signInAvailable: false), the bar stays clean.
+            // Where the site offers no accounts (the LAN), the bar stays clean.
             fakeAccountMeJson = """{"signedIn":false,"signInAvailable":false}"""
-            page.navigate("$baseUrl/index.html#/studio")
-            page.waitForFunction("() => window.__skaldoriaAccount && window.__skaldoriaAccount.state.loaded")
-            assertTrue(page.locator("#account-control").isHidden, "Account control should stay hidden when unavailable")
+            open("$baseUrl/index.html?step=unavailable#/studio")
+            assertThat(page.locator("#account-control")).isHidden()
 
-            // When sign-in is available, the link preserves the active hash route as return_to.
+            // Where it does, sign-in comes back to the very place that was open: the tool and its
+            // slide, with the hash's & and = encoded so they can't end return_to early.
             fakeAccountMeJson = """{"signedIn":false,"signInAvailable":true}"""
-            page.navigate("$baseUrl/index.html#/writer")
-            page.evaluate("() => window.__skaldoriaAccount.refresh()")
-            page.waitForFunction("() => window.__skaldoriaAccount && window.__skaldoriaAccount.state.signInAvailable === true")
-            assertTrue(page.locator("#account-signin-link").isVisible, "Sign-in link should be visible")
-            assertEquals(
-                "/api/auth/google?return_to=%2F%23%2Fwriter",
-                page.locator("#account-signin-link").getAttribute("href"),
-                "Sign-in link should carry the current route"
-            )
+            open("$baseUrl/index.html?step=available#/writer")
+            val signIn = page.locator("#account-signin-link")
+            assertThat(signIn).isVisible()
+            assertThat(signIn).hasAttribute("href", "/api/auth/google?return_to=%2F%23%2Fwriter%26slide%3D1")
+            page.evaluate("() => { location.hash = '#/cv' }")
+            assertThat(signIn).hasAttribute("href", Pattern.compile("""^/api/auth/google\?return_to=%2F%23%2Fcv(%26slide%3D\d+)?$"""))
 
-            // When signed in, the bar shows the user's name and avatar, and Sign out posts JSON same-origin.
+            // Signed in: the name and initial, a menu with the account page, and Escape closes it.
             logoutCount = 0
             lastLogoutContentType = null
             lastLogoutOrigin = null
             fakeAccountMeJson = """{"signedIn":true,"signInAvailable":true,"account":{"id":"a1","email":"ada@example.org","name":"Ada Lovelace"}}"""
-            page.evaluate("() => window.__skaldoriaAccount.refresh()")
-            page.waitForFunction("() => window.__skaldoriaAccount.state.signedIn === true")
-            assertTrue(page.locator("#account-menu-button").isVisible, "Signed-in account button should be visible")
-            assertEquals("A", page.locator("#account-avatar").textContent())
-            assertEquals("Ada Lovelace", page.locator("#account-name").textContent())
+            open("$baseUrl/index.html?step=signed-in#/studio")
+            assertThat(page.locator("#account-menu-button")).isVisible()
+            assertThat(signIn).isHidden()
+            assertThat(page.locator("#account-avatar")).hasText("A")
+            assertThat(page.locator("#account-name")).hasText("Ada Lovelace")
 
             page.locator("#account-menu-button").click()
-            assertTrue(page.locator("#account-menu").isVisible, "Account menu should open")
-            assertEquals("ada@example.org", page.locator("#account-menu-email").textContent())
+            assertThat(page.locator("#account-menu")).isVisible()
+            assertThat(page.locator("#account-menu-email")).hasText("ada@example.org")
+            assertThat(page.locator("#account-page-link")).hasAttribute("href", "/account/")
+            assertThat(page.locator("#account-page-link")).isFocused()
+            page.keyboard().press("Escape")
+            assertThat(page.locator("#account-menu")).isHidden()
+            assertThat(page.locator("#account-menu-button")).isFocused()
 
+            // Sign out posts JSON from this origin, then the bar offers sign-in again.
+            page.locator("#account-menu-button").click()
             page.locator("#account-signout-button").click()
-            page.waitForFunction("() => window.__skaldoriaAccount.state.signedIn === false")
+            assertThat(signIn).isVisible()
             assertEquals(1, logoutCount, "Sign out should call POST /api/auth/logout once")
             assertEquals("application/json", lastLogoutContentType, "Logout must send application/json")
             assertEquals(baseUrl, lastLogoutOrigin, "Logout must carry same-origin Origin header")
-            assertTrue(page.locator("#account-signin-link").isVisible, "Sign-in link should return after sign-out")
             assertTrue(pageErrors.isEmpty(), "Account bar produced console/page errors: $pageErrors")
         } finally {
             fakeAccountMeJson = null

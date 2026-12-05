@@ -1,0 +1,37 @@
+# Deletes the copies of the accounts database that scripts/deploy-accounts.ps1 makes before each
+# release once they are 14 days old, so a deleted account doesn't live on in them
+# (docs/ACCOUNTS_PLAN.md). skaldoria-accounts-prune.timer runs it daily.
+[Unit]
+Description=Delete Skaldoria accounts database copies older than 14 days
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/find /var/backups/skaldoria -maxdepth 1 -type f -name accounts-*.db* -mmin +20160 -print -delete
+
+# It deletes in that one folder and does nothing else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/backups/skaldoria
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

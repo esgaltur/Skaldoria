@@ -46,6 +46,9 @@ const MIGRATIONS: &[&str] = &[
          updated_at INTEGER NOT NULL,
          PRIMARY KEY (account_id, app)
      ) STRICT;",
+    // 2 (1.5.0): documents moved to the person's own Google Drive before draft sync was built, so
+    // its table goes, unused.
+    "DROP TABLE drafts;",
 ];
 
 /// The schema version this build creates and understands.
@@ -56,6 +59,30 @@ pub struct Account {
     pub id: String,
     pub email: String,
     pub name: String,
+}
+
+/// What the account page shows about the account itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountProfile {
+    pub id: String,
+    pub email: String,
+    pub name: String,
+    pub created_at: i64,
+}
+
+/// A signed-in device, known only by its session's hash and times.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionRecord {
+    pub token_hash: String,
+    pub created_at: i64,
+    pub last_used_at: i64,
+}
+
+/// A sign-in method attached to an account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IdentityRecord {
+    pub provider: String,
+    pub subject: String,
 }
 
 #[derive(Debug)]
@@ -212,6 +239,67 @@ impl Store {
         let deleted = connection.execute("DELETE FROM sessions WHERE token_hash = ?1", [token_hash])?;
         Ok(deleted > 0)
     }
+
+    pub fn account_profile(&self, account_id: &str) -> Result<Option<AccountProfile>, StoreError> {
+        let connection = self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(connection
+            .query_row("SELECT id, email, name, created_at FROM accounts WHERE id = ?1", [account_id], |row| {
+                Ok(AccountProfile { id: row.get(0)?, email: row.get(1)?, name: row.get(2)?, created_at: row.get(3)? })
+            })
+            .optional()?)
+    }
+
+    /// Deletes the account's sessions idle past the 30 days, then returns the rest, most recently
+    /// used first. What the account page and the export show is then exactly what is stored.
+    pub fn live_sessions(&self, account_id: &str, now_ms: i64) -> Result<Vec<SessionRecord>, StoreError> {
+        let mut connection = self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "DELETE FROM sessions WHERE account_id = ?1 AND last_used_at < ?2",
+            (account_id, now_ms.saturating_sub(SESSION_TTL_MS)),
+        )?;
+        let sessions = {
+            let mut statement = transaction.prepare(
+                "SELECT token_hash, created_at, last_used_at FROM sessions WHERE account_id = ?1
+                 ORDER BY last_used_at DESC, created_at DESC",
+            )?;
+            let rows = statement.query_map([account_id], |row| {
+                Ok(SessionRecord { token_hash: row.get(0)?, created_at: row.get(1)?, last_used_at: row.get(2)? })
+            })?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        transaction.commit()?;
+        Ok(sessions)
+    }
+
+    pub fn identities(&self, account_id: &str) -> Result<Vec<IdentityRecord>, StoreError> {
+        let connection = self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut statement =
+            connection.prepare("SELECT provider, subject FROM identities WHERE account_id = ?1 ORDER BY provider")?;
+        let rows = statement
+            .query_map([account_id], |row| Ok(IdentityRecord { provider: row.get(0)?, subject: row.get(1)? }))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Ends one of the account's sessions; another account's session is never touched.
+    pub fn end_account_session(&self, account_id: &str, token_hash: &str) -> Result<bool, StoreError> {
+        let connection = self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+        let deleted = connection
+            .execute("DELETE FROM sessions WHERE account_id = ?1 AND token_hash = ?2", (account_id, token_hash))?;
+        Ok(deleted > 0)
+    }
+
+    /// Ends every session of the account except `keep`. Returns how many ended.
+    pub fn end_other_sessions(&self, account_id: &str, keep: &str) -> Result<usize, StoreError> {
+        let connection = self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(connection.execute("DELETE FROM sessions WHERE account_id = ?1 AND token_hash <> ?2", (account_id, keep))?)
+    }
+
+    /// Deletes the account; its identities and sessions go with it (ON DELETE CASCADE).
+    pub fn delete_account(&self, account_id: &str) -> Result<bool, StoreError> {
+        let connection = self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(connection.execute("DELETE FROM accounts WHERE id = ?1", [account_id])? > 0)
+    }
 }
 
 fn random_account_id() -> Result<String, StoreError> {
@@ -282,8 +370,7 @@ pub(crate) mod tests {
             .execute_batch(
                 "INSERT INTO accounts VALUES ('a1', 'ada@example.org', 'Ada', 0);
                  INSERT INTO identities VALUES ('google', '1234', 'a1');
-                 INSERT INTO sessions VALUES ('hash', 'a1', 0, 0);
-                 INSERT INTO drafts VALUES ('a1', 'studio', '# Deck', 1, 0);",
+                 INSERT INTO sessions VALUES ('hash', 'a1', 0, 0);",
             )
             .unwrap();
     }
@@ -294,7 +381,7 @@ pub(crate) mod tests {
         let store = Store::open(&file.0).unwrap();
         assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
         let connection = store.connection.lock().unwrap();
-        for table in ["accounts", "identities", "sessions", "drafts"] {
+        for table in ["accounts", "identities", "sessions"] {
             assert_eq!(count(&connection, table), 0, "{table}");
         }
         let journal: String = connection.pragma_query_value(None, "journal_mode", |row| row.get(0)).unwrap();
@@ -307,7 +394,7 @@ pub(crate) mod tests {
         with_account(&Store::open(&file.0).unwrap().connection.lock().unwrap());
         let reopened = Store::open(&file.0).unwrap();
         assert_eq!(reopened.schema_version().unwrap(), SCHEMA_VERSION);
-        assert_eq!(count(&reopened.connection.lock().unwrap(), "drafts"), 1);
+        assert_eq!(count(&reopened.connection.lock().unwrap(), "sessions"), 1);
     }
 
     #[test]
@@ -342,28 +429,34 @@ pub(crate) mod tests {
         let connection = store.connection.lock().unwrap();
         with_account(&connection);
         connection.execute("DELETE FROM accounts WHERE id = 'a1'", []).unwrap();
-        for table in ["identities", "sessions", "drafts"] {
+        for table in ["identities", "sessions"] {
             assert_eq!(count(&connection, table), 0, "{table}");
         }
     }
 
     #[test]
-    fn a_draft_belongs_to_one_of_the_four_apps_and_fits_the_limit() {
+    fn the_unused_drafts_table_goes_in_migration_2() {
         let file = TempDatabase::new();
-        let store = Store::open(&file.0).unwrap();
-        let connection = store.connection.lock().unwrap();
-        with_account(&connection);
-        let insert = |app: &str, content: &str| {
-            connection.execute("INSERT INTO drafts VALUES ('a1', ?1, ?2, 1, 0)", (app, content))
-        };
-        assert!(insert("notes", "x").is_err(), "not an app");
-        assert!(insert("writer", &"x".repeat(4 * 1024 * 1024 + 1)).is_err(), "over 4 MB");
-        assert!(insert("writer", &"x".repeat(4 * 1024 * 1024)).is_ok());
-        assert!(insert("cv", "x").is_ok());
-        assert!(
-            connection.execute("INSERT INTO drafts VALUES ('nobody', 'canvas', 'x', 1, 0)", []).is_err(),
-            "a draft needs an account"
-        );
+        let first_release = Store::prepare(Connection::open(&file.0).unwrap(), &MIGRATIONS[..1]).unwrap();
+        first_release
+            .connection
+            .lock()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO accounts VALUES ('a1', 'ada@example.org', 'Ada', 0);
+                 INSERT INTO drafts VALUES ('a1', 'studio', '# Deck', 1, 0);",
+            )
+            .unwrap();
+        drop(first_release);
+
+        let upgraded = Store::open(&file.0).unwrap();
+        assert_eq!(upgraded.schema_version().unwrap(), 2);
+        let connection = upgraded.connection.lock().unwrap();
+        let drafts: i64 = connection
+            .query_row("SELECT count(*) FROM sqlite_schema WHERE name = 'drafts'", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(drafts, 0);
+        assert_eq!(count(&connection, "accounts"), 1, "the account stays");
     }
 
     #[test]
@@ -407,5 +500,60 @@ pub(crate) mod tests {
         assert!(store.delete_session("hash-2").unwrap());
         assert!(!store.delete_session("hash-2").unwrap());
         assert_eq!(store.authenticate_session("hash-2", day76 + 1000).unwrap(), None);
+    }
+
+    #[test]
+    fn the_account_page_sees_only_its_own_live_sessions_and_can_end_them() {
+        let file = TempDatabase::new();
+        let store = Store::open(&file.0).unwrap();
+        let ada = store.upsert_google_account("sub-ada", "ada@example.org", "Ada", 1_000).unwrap();
+        let bob = store.upsert_google_account("sub-bob", "bob@example.org", "Bob", 1_000).unwrap();
+        let day = 24 * 60 * 60 * 1000;
+        store.create_session("phone", &ada.id, 2_000).unwrap();
+        store.create_session("laptop", &ada.id, 3_000).unwrap();
+        store.create_session("bob", &bob.id, 3_000).unwrap();
+        store.authenticate_session("laptop", 3_000 + day).unwrap();
+        let now = 3_000 + day + 1;
+
+        let profile = store.account_profile(&ada.id).unwrap().unwrap();
+        assert_eq!((profile.email.as_str(), profile.created_at), ("ada@example.org", 1_000));
+        let hashes = |sessions: Vec<SessionRecord>| sessions.into_iter().map(|s| s.token_hash).collect::<Vec<_>>();
+        assert_eq!(hashes(store.live_sessions(&ada.id, now).unwrap()), ["laptop", "phone"], "most recent first");
+        assert_eq!(
+            store.identities(&ada.id).unwrap(),
+            [IdentityRecord { provider: "google".into(), subject: "sub-ada".into() }]
+        );
+
+        assert!(!store.end_account_session(&ada.id, "bob").unwrap(), "never another account's session");
+        assert!(store.end_account_session(&ada.id, "phone").unwrap());
+        store.create_session("tablet", &ada.id, now).unwrap();
+        assert_eq!(store.end_other_sessions(&ada.id, "laptop").unwrap(), 1);
+        assert_eq!(hashes(store.live_sessions(&ada.id, now).unwrap()), ["laptop"]);
+        assert_eq!(hashes(store.live_sessions(&bob.id, now).unwrap()), ["bob"], "Bob is untouched");
+
+        // Listing deletes what has been idle past the 30 days, so the page shows only what's stored.
+        store.create_session("old-phone", &ada.id, 2_000).unwrap();
+        assert_eq!(hashes(store.live_sessions(&ada.id, 2_000 + 31 * day).unwrap()), ["laptop"], "idle ones go");
+        assert!(!store.end_account_session(&ada.id, "old-phone").unwrap(), "deleted, not just hidden");
+    }
+
+    #[test]
+    fn deleting_an_account_through_the_store_leaves_others_alone() {
+        let file = TempDatabase::new();
+        let store = Store::open(&file.0).unwrap();
+        let ada = store.upsert_google_account("sub-ada", "ada@example.org", "Ada", 1_000).unwrap();
+        let bob = store.upsert_google_account("sub-bob", "bob@example.org", "Bob", 1_000).unwrap();
+        store.create_session("ada", &ada.id, 2_000).unwrap();
+        store.create_session("bob", &bob.id, 2_000).unwrap();
+
+        assert!(store.delete_account(&ada.id).unwrap());
+        assert!(!store.delete_account(&ada.id).unwrap(), "already gone");
+        assert_eq!(store.account_profile(&ada.id).unwrap(), None);
+        assert_eq!(store.authenticate_session("ada", 2_001).unwrap(), None);
+        assert!(store.identities(&ada.id).unwrap().is_empty());
+        assert_eq!(store.authenticate_session("bob", 2_001).unwrap(), Some(bob));
+        // Signing in again with the same Google account starts a new, empty account.
+        let again = store.upsert_google_account("sub-ada", "ada@example.org", "Ada", 3_000).unwrap();
+        assert_ne!(again.id, ada.id);
     }
 }

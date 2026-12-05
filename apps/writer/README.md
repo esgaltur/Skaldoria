@@ -1,7 +1,7 @@
 # Skaldoria Writer
 
-The standalone Markdown writing application. It provides switchable source and visual editing,
-while sharing Markdown semantics with `:skaldoria-markdown` and UI foundations with
+The standalone Markdown writing application. One switch shows the document as Visual, Source or
+Preview, while sharing Markdown semantics with `:skaldoria-markdown` and UI foundations with
 `:skaldoria-shared-ui`.
 
 ```text
@@ -9,7 +9,15 @@ while sharing Markdown semantics with `:skaldoria-markdown` and UI foundations w
 ./gradlew :skaldoria-writer:desktopTest
 ```
 
-## Editing modes
+## Modes
+
+One switch, `Visual | Source | Preview`, and the document is on screen once in each. Visual and
+Source are two renderings of the same editor, so switching keeps the text, caret and undo history.
+Preview is the finished document, read-only: the only mode that draws Mermaid diagrams, formulas
+and highlighted code. It keeps the editor's reading width, so the text doesn't move sideways.
+
+There used to be two switches, `Edit | Split | Preview` and `Visual | Source`: six combinations,
+and Split put the source beside a preview of it, which Visual mode already is.
 
 **Source** colours the markdown without hiding any of it. The scan comes from
 `MarkdownHighlightTokenizer`; only the mapping onto the active theme is Writer's own, which is what
@@ -32,10 +40,9 @@ a different problem from colouring and stays local.
 ## Chrome
 
 Two rows. The first is the document — outline toggle, open, save, filename with an unsaved dot —
-plus the workspace layout (`Edit | Split | Preview`), the theme menu and the focus toggle. The
-second is the editor pane: `Visual | Source` beside the formatting buttons, because they act on the
-same thing. It is left-aligned so nothing moves as the window resizes, and it disappears in Preview
-where none of it applies.
+plus the theme menu, the focus toggle and the mode switch. The second is the formatting buttons,
+left-aligned so nothing moves as the window resizes. It disappears in Preview, which can't be
+edited.
 
 Focus mode hides both rows and the outline. It shows an escape chip, because the control that
 turned it on is one of the things it hides.

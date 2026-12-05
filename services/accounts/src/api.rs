@@ -1,11 +1,12 @@
 //! The HTTP API, which nginx serves at `/api/` on the site's own origin.
 
+use crate::account;
 use crate::auth::{
     AuthError, GoogleOAuthClient, PENDING_AUTH_TTL, PendingAuthStore, pkce_challenge, random_token, sanitize_return_to,
     sha256_hex,
 };
 use crate::config::origin_host;
-use crate::store::{Account, SESSION_TTL_MS, Store};
+use crate::store::{Account, SESSION_TTL_MS, Store, StoreError};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -48,7 +49,7 @@ impl AuthRuntime {
         self.cookie(self.session_cookie_name(), token, SESSION_MAX_AGE_SECS)
     }
 
-    fn clear_session_cookie(&self) -> String {
+    pub(crate) fn clear_session_cookie(&self) -> String {
         self.cookie(self.session_cookie_name(), "", 0)
     }
 
@@ -80,6 +81,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/google", get(start_google_sign_in))
         .route("/api/auth/google/callback", get(finish_google_sign_in))
         .route("/api/auth/logout", post(logout))
+        .route("/api/account", get(account::overview))
+        .route("/api/account/sessions/end", post(account::end_session))
+        .route("/api/account/sessions/end-others", post(account::end_other_sessions))
+        .route("/api/account/export", get(account::export))
+        .route("/api/account/delete", post(account::delete))
         .with_state(state)
 }
 
@@ -102,8 +108,22 @@ struct MeResponse {
 }
 
 #[derive(Serialize)]
-struct OkResponse {
-    ok: bool,
+pub(crate) struct OkResponse {
+    pub ok: bool,
+}
+
+/// The account a request's session cookie belongs to.
+pub(crate) struct SignedIn {
+    pub account: Account,
+    pub token_hash: String,
+}
+
+enum SessionLookup {
+    /// No session cookie.
+    Absent,
+    /// A cookie the database no longer knows: signed out elsewhere, idle too long, or deleted.
+    Stale,
+    Valid(SignedIn),
 }
 
 #[derive(Serialize)]
@@ -143,25 +163,79 @@ async fn me(State(state): State<AppState>, headers: HeaderMap) -> Response {
             Json(MeResponse { signed_in: false, sign_in_available: false, account: None }).into_response(),
         );
     };
-    let Some(token) = read_cookie(&headers, auth.session_cookie_name()) else {
-        return no_store(Json(MeResponse { signed_in: false, sign_in_available: true, account: None }).into_response());
-    };
-    let token_hash = sha256_hex(&token);
-    let store = Arc::clone(&state.store);
-    let now = now_ms();
-    match tokio::task::spawn_blocking(move || store.authenticate_session(&token_hash, now)).await {
-        Ok(Ok(Some(account))) => no_store(
-            Json(MeResponse { signed_in: true, sign_in_available: true, account: Some(account) }).into_response(),
+    let signed_out = || Json(MeResponse { signed_in: false, sign_in_available: true, account: None }).into_response();
+    match lookup_session(&state, auth, &headers).await {
+        Ok(SessionLookup::Valid(signed_in)) => no_store(
+            Json(MeResponse { signed_in: true, sign_in_available: true, account: Some(signed_in.account) })
+                .into_response(),
         ),
-        Ok(Ok(None)) => {
-            let mut response =
-                Json(MeResponse { signed_in: false, sign_in_available: true, account: None }).into_response();
+        Ok(SessionLookup::Absent) => no_store(signed_out()),
+        Ok(SessionLookup::Stale) => {
+            let mut response = signed_out();
             append_set_cookie(&mut response, &auth.clear_session_cookie());
             no_store(response)
         }
-        failure => {
-            eprintln!("session lookup failed: {failure:?}");
-            error_response(StatusCode::INTERNAL_SERVER_ERROR, "Could not verify session")
+        Err(response) => response,
+    }
+}
+
+async fn lookup_session(state: &AppState, auth: &AuthRuntime, headers: &HeaderMap) -> Result<SessionLookup, Response> {
+    let Some(token) = read_cookie(headers, auth.session_cookie_name()) else {
+        return Ok(SessionLookup::Absent);
+    };
+    let token_hash = sha256_hex(&token);
+    let lookup_hash = token_hash.clone();
+    let now = now_ms();
+    let found =
+        with_store(state, "Could not verify session", move |store| store.authenticate_session(&lookup_hash, now))
+            .await?;
+    Ok(match found {
+        Some(account) => SessionLookup::Valid(SignedIn { account, token_hash }),
+        None => SessionLookup::Stale,
+    })
+}
+
+/// The signed-in account behind a request, or the refusal to send instead: 404 where accounts
+/// aren't offered, 401 without a valid session (clearing a stale cookie).
+pub(crate) async fn require_signed_in<'a>(
+    state: &'a AppState,
+    headers: &HeaderMap,
+) -> Result<(&'a AuthRuntime, SignedIn), Response> {
+    let Some(auth) = auth_for_host(state, headers) else {
+        return Err(error_response(StatusCode::NOT_FOUND, "Accounts are not available on this host"));
+    };
+    match lookup_session(state, auth, headers).await? {
+        SessionLookup::Valid(signed_in) => Ok((auth, signed_in)),
+        SessionLookup::Absent => Err(error_response(StatusCode::UNAUTHORIZED, "Sign in first")),
+        SessionLookup::Stale => {
+            let mut response = error_response(StatusCode::UNAUTHORIZED, "Sign in first");
+            append_set_cookie(&mut response, &auth.clear_session_cookie());
+            Err(response)
+        }
+    }
+}
+
+/// The reason a 500 gives when the database fails. What was being done, and how it failed, go to
+/// the journal; the page already says what it was trying to do.
+const DATABASE_FAILED: &str = "The accounts database failed";
+
+/// Runs database work off the async threads. A database error or a panic becomes a 500 saying the
+/// database failed; `failure` (what was being done) and the details go to the journal only.
+pub(crate) async fn with_store<T: Send + 'static>(
+    state: &AppState,
+    failure: &'static str,
+    work: impl FnOnce(&Store) -> Result<T, StoreError> + Send + 'static,
+) -> Result<T, Response> {
+    let store = Arc::clone(&state.store);
+    match tokio::task::spawn_blocking(move || work(&store)).await {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(error)) => {
+            eprintln!("{failure}: {error}");
+            Err(error_response(StatusCode::INTERNAL_SERVER_ERROR, DATABASE_FAILED))
+        }
+        Err(error) => {
+            eprintln!("{failure}: {error}");
+            Err(error_response(StatusCode::INTERNAL_SERVER_ERROR, DATABASE_FAILED))
         }
     }
 }
@@ -279,7 +353,7 @@ async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
             Ok(Ok(_existed)) => {}
             failure => {
                 eprintln!("deleting session failed: {failure:?}");
-                return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Could not sign out");
+                return error_response(StatusCode::INTERNAL_SERVER_ERROR, DATABASE_FAILED);
             }
         }
     }
@@ -302,7 +376,7 @@ fn auth_for_host<'a>(state: &'a AppState, headers: &HeaderMap) -> Option<&'a Aut
 }
 
 /// State-changing requests must be JSON and carry an `Origin` matching the site's own origin.
-fn verify_json_same_origin(headers: &HeaderMap, auth: Option<&AuthRuntime>) -> Result<(), Response> {
+pub(crate) fn verify_json_same_origin(headers: &HeaderMap, auth: Option<&AuthRuntime>) -> Result<(), Response> {
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
@@ -380,27 +454,27 @@ fn redirect_see_other(location: &str, cookies: &[&str]) -> Response {
     no_store(response)
 }
 
-fn error_response(status: StatusCode, error: &'static str) -> Response {
+pub(crate) fn error_response(status: StatusCode, error: &'static str) -> Response {
     no_store((status, Json(ErrorBody { error })).into_response())
 }
 
-fn append_set_cookie(response: &mut Response, cookie: &str) {
+pub(crate) fn append_set_cookie(response: &mut Response, cookie: &str) {
     if let Ok(value) = HeaderValue::from_str(cookie) {
         response.headers_mut().append(header::SET_COOKIE, value);
     }
 }
 
-fn no_store(mut response: Response) -> Response {
+pub(crate) fn no_store(mut response: Response) -> Response {
     response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::auth::GoogleEndpoints;
     use crate::config::GoogleConfig;
@@ -483,7 +557,7 @@ mod tests {
         AppState { store: Arc::new(Store::open(&file.0).unwrap()), auth: None }
     }
 
-    fn state_with_google(file: &TempDatabase, endpoints: GoogleEndpoints) -> AppState {
+    pub(crate) fn state_with_google(file: &TempDatabase, endpoints: GoogleEndpoints) -> AppState {
         let config = GoogleConfig {
             client_id: "test-client-id".into(),
             client_secret: "test-client-secret".into(),
@@ -493,7 +567,7 @@ mod tests {
         AppState { store: Arc::new(Store::open(&file.0).unwrap()), auth: Some(Arc::new(AuthRuntime::new(google))) }
     }
 
-    async fn send(app: &Router, request: Request<Body>) -> (StatusCode, HeaderMap, Vec<u8>) {
+    pub(crate) async fn send(app: &Router, request: Request<Body>) -> (StatusCode, HeaderMap, Vec<u8>) {
         let response = app.clone().oneshot(request).await.unwrap();
         let status = response.status();
         let headers = response.headers().clone();

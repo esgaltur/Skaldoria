@@ -158,6 +158,13 @@ program (axum, SQLite compiled in), and nginx serves it at `/api/`. It provides 
 `GET /api/auth/google/callback`), and `POST /api/auth/logout` with `__Host-` session cookies. Its
 database is `/var/lib/skaldoria-accounts/accounts.db`, and its schema migrates at startup.
 
+The account page, `/account/`, is `apps/account` (`:skaldoria-account-page`): real HTML driven by
+Kotlin/Wasm, not Compose. It calls `GET /api/account`, `POST /api/account/sessions/end` and
+`/sessions/end-others`, `GET /api/account/export` and `POST /api/account/delete` through
+`core/accounts` (`:skaldoria-accounts-client`), the typed client the suite bar's account control
+also uses. The suite's build copies the page's production build into its own distribution under
+`account/`, so `deploy-web.ps1` ships both.
+
 Run it locally (from the repository root):
 
 ```powershell
@@ -185,7 +192,8 @@ again. The service then runs without sign-in, rather than taking `/api/` down.
 
 The deploy script tests the service, builds it, and stages a versioned release. Before switching, it
 stops the service and copies the database to `/var/backups/skaldoria`. If the new release isn't
-healthy within 10 s, the previous release and that copy come back. The service runs as
+healthy within 10 s, the previous release and that copy come back. `skaldoria-accounts-prune.timer`
+deletes copies older than 14 days, daily, so a deleted account is gone from them too. The service runs as
 `skaldoria-accounts.service`: a dynamic user on `127.0.0.1:8099`, sandboxed, and allowed to reach
 loopback only until `configure-accounts.ps1 -Install` adds the Google credentials drop-in. Sign-in
 is active on `skaldoria.app` only; LAN visits continue without accounts. nginx limits `/api/` to 10

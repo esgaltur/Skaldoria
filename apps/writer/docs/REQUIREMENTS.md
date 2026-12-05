@@ -39,8 +39,9 @@ boundaries and never opens a presentation/projector view.
 
 ### 2.2 Source and visual editing
 
-- **WRT-FR-020 — Explicit mode switch:** Users shall switch between Source and Visual modes
-  without losing text, selection, undo history, or unsaved status.
+- **WRT-FR-020 — Explicit mode switch:** One control shall switch between Visual, Source and
+  Preview without losing text, selection, undo history, or unsaved status. Each mode shall show the
+  document once; no layout shall show the editor beside a preview of itself.
 - **WRT-FR-021 — Source fidelity:** Source mode shall display every Markdown character, including
   heading markers, emphasis delimiters, link syntax, fence markers, and front matter. Syntax
   highlighting may change color or weight but shall not change glyph positions or offset mapping.

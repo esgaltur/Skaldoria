@@ -56,23 +56,16 @@ import com.skaldoria.shared.ui.theme.SkaldoriaTheme
 import com.skaldoria.shared.ui.theme.Themes
 
 /**
- * The Writer's chrome, in two rows instead of three.
+ * The Writer's chrome: the document row, and the formatting row while there is an editor.
  *
- * The previous version stacked a file row, a centred row of segmented buttons, and a centred
- * formatting toolbar — roughly 140dp of furniture above a *distraction-free* editor. Four things
- * were wrong beyond the height:
- *
- * - **Two unrelated segmented groups were glued together**, `Edit | Split | Preview` and
- *   `Visual | Source`, separated by nothing but a 16dp gap. They answer different questions — which
- *   panes are on screen, and how the editor renders markdown — so they now live in different rows.
- *   Position separates them; a gap never did.
- * - **The formatting toolbar was centre-aligned and scrollable**, so every button moved when the
- *   window resized and muscle memory could not form. It is left-aligned now.
- * - **The theme was a cycle button** showing the current name, so choosing one meant clicking
- *   blindly through the list. It is a menu.
- * - **Focus mode hid its own way out.** Turning it on removed the entire top bar, leaving Esc and
- *   F11 as the only exits and nothing on screen to say so. [WriterFocusExit] restores an escape
- *   hatch that lives inside focus mode.
+ * - **One mode switch**, `Visual | Source | Preview`, in the document row because it decides what
+ *   the whole workspace shows. There used to be two, `Edit | Split | Preview` and
+ *   `Visual | Source`: six combinations, one of them the editor beside a preview of itself.
+ * - **The formatting toolbar is left-aligned**, so no button moves when the window resizes and
+ *   muscle memory can form. It goes away in Preview, which can't be edited.
+ * - **The theme is a menu**, not a button that cycles blindly through the list.
+ * - **Focus mode shows its own way out.** It removes the top bar, including the control that turned
+ *   it on, so [WriterFocusExit] stays on screen to say how to leave.
  */
 @Composable
 internal fun WriterTopBar(
@@ -84,8 +77,7 @@ internal fun WriterTopBar(
     Surface(color = theme.bg, shadowElevation = 2.dp) {
         Column {
             DocumentRow(state, theme, onOpenRequest, onSaveRequest)
-            // The writing row is meaningless with no editor on screen.
-            if (state.viewMode != ViewMode.Preview) WritingRow(state, theme)
+            if (state.mode.isEditing) FormattingRow(state, theme)
         }
     }
 }
@@ -122,7 +114,7 @@ private fun DocumentRow(
             icon = Icons.Outlined.CenterFocusStrong,
             label = "Focus mode (F11)",
             theme = theme,
-            enabled = state.viewMode != ViewMode.Preview,
+            enabled = state.mode.isEditing,
             selected = state.isFocusMode,
             modifier = Modifier.testTag(WriterTestTags.FocusToggle),
             onClick = { state.updateFocusMode(!state.isFocusMode) }
@@ -131,14 +123,14 @@ private fun DocumentRow(
         WriterDivider(theme)
 
         SegmentedGroup(theme) {
-            ViewMode.entries.forEach { mode ->
+            WriterMode.entries.forEach { mode ->
                 Segment(
                     label = mode.name,
-                    selected = state.viewMode == mode,
+                    selected = state.mode == mode,
                     theme = theme,
-                    tooltip = "${mode.name} layout",
-                    testTag = WriterTestTags.viewMode(mode)
-                ) { state.selectViewMode(mode) }
+                    tooltip = mode.tooltip,
+                    testTag = WriterTestTags.mode(mode)
+                ) { state.selectMode(mode) }
             }
         }
     }
@@ -222,38 +214,15 @@ private fun ThemeMenu(state: WriterState, theme: SkaldoriaTheme) {
     }
 }
 
-/**
- * Editing mode and formatting, left-aligned so nothing moves when the window resizes.
- *
- * `Visual | Source` sits here rather than beside the layout buttons because it describes *this
- * pane*, which is also the only thing the formatting buttons act on. Grouping by what a control
- * affects beats grouping by what kind of widget it is.
- */
+/** Formatting, left-aligned so nothing moves when the window resizes. Each button edits the source. */
 @Composable
-private fun WritingRow(state: WriterState, theme: SkaldoriaTheme) {
+private fun FormattingRow(state: WriterState, theme: SkaldoriaTheme) {
     Surface(color = theme.surface.copy(alpha = 0.45f)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            SegmentedGroup(theme) {
-                EditingMode.entries.forEach { mode ->
-                    Segment(
-                        label = mode.name,
-                        selected = state.editingMode == mode,
-                        theme = theme,
-                        tooltip = when (mode) {
-                            EditingMode.Visual -> "Visual — markdown syntax is folded away"
-                            EditingMode.Source -> "Source — markdown syntax stays visible"
-                        },
-                        testTag = WriterTestTags.editingMode(mode)
-                    ) { state.selectEditingMode(mode) }
-                }
-            }
-
-            WriterDivider(theme)
-
             FormatButton(Icons.Default.FormatBold, "Bold (Ctrl+B)", WriterFormat.Bold, state, theme)
             FormatButton(Icons.Default.FormatItalic, "Italic (Ctrl+I)", WriterFormat.Italic, state, theme)
             FormatButton(Icons.Default.FormatStrikethrough, "Strikethrough", WriterFormat.Strikethrough, state, theme)

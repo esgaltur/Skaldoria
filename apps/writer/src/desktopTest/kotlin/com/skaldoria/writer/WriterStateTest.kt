@@ -50,14 +50,16 @@ class WriterStateTest {
         assertTrue(state.errorMessage.orEmpty().contains("disk unavailable"))
     }
 
+    /** The outline selects source text, so from Preview it returns to the editor last used. */
     @Test
-    fun outlineNavigationSelectsHeadingSourceAndReturnsToEditMode() {
+    fun outlineNavigationSelectsHeadingSourceAndReturnsToTheEditorLastUsed() {
         val markdown = "# First\n\nParagraph\n\n## Second heading\n\nEnd"
         val state = WriterState(markdown)
-        state.selectViewMode(ViewMode.Preview)
+        state.selectMode(WriterMode.Source)
+        state.selectMode(WriterMode.Preview)
 
         assertTrue(state.navigateToHeading(1))
-        assertEquals(ViewMode.Edit, state.viewMode)
+        assertEquals(WriterMode.Source, state.mode)
         assertEquals(
             "Second heading",
             state.textValue.annotatedString.subSequence(
@@ -73,7 +75,7 @@ class WriterStateTest {
         state.updateFocusMode(true)
         assertTrue(state.isFocusMode)
 
-        state.selectViewMode(ViewMode.Preview)
+        state.selectMode(WriterMode.Preview)
 
         assertFalse(state.isFocusMode)
         state.updateFocusMode(true)

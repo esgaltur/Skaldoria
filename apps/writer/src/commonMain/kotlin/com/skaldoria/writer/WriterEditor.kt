@@ -185,29 +185,29 @@ private fun WriterWorkspace(
     editorFocusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier) {
-        if (state.viewMode == ViewMode.Edit || state.viewMode == ViewMode.Split) {
-            WriterTextPane(
-                state = state,
-                theme = theme,
-                focusRequester = editorFocusRequester,
-                modifier = Modifier.weight(1f).fillMaxHeight()
-            )
-        }
-        if (state.viewMode == ViewMode.Split) {
-            Box(Modifier.width(1.dp).fillMaxHeight().background(theme.subtext.copy(alpha = 0.2f)))
-        }
-        if (state.viewMode == ViewMode.Preview || state.viewMode == ViewMode.Split) {
-            Box(
-                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
-                    .testTag(WriterTestTags.Preview),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                PreviewPanel(state.document, theme)
-            }
+    if (state.mode.isEditing) {
+        WriterTextPane(
+            state = state,
+            theme = theme,
+            focusRequester = editorFocusRequester,
+            modifier = modifier
+        )
+    } else {
+        Box(
+            modifier.verticalScroll(rememberScrollState()).testTag(WriterTestTags.Preview),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            PreviewPanel(state.document, theme)
         }
     }
 }
+
+/**
+ * The text column every mode shares, so switching modes never moves the text sideways. The cap
+ * comes before fillMaxWidth: the other way round, fillMaxWidth sets a minimum the cap can't go
+ * under, and lines ran the full width of the window.
+ */
+private val ReadingColumn = Modifier.widthIn(max = 850.dp).fillMaxWidth().padding(horizontal = 40.dp, vertical = 28.dp)
 
 @Composable
 private fun WriterTextPane(
@@ -219,19 +219,19 @@ private fun WriterTextPane(
     val visualTransformation = remember(
         theme,
         state.textValue.selection,
-        state.editingMode,
+        state.mode,
         state.isFocusMode
     ) {
         WysiwygVisualTransformation(
             theme = theme,
             cursorIndex = state.textValue.selection.start,
-            isVisualMode = state.editingMode == EditingMode.Visual,
+            isVisualMode = state.mode == WriterMode.Visual,
             isFocusMode = state.isFocusMode
         )
     }
 
     Box(modifier.verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.fillMaxWidth().widthIn(max = 850.dp).padding(horizontal = 40.dp, vertical = 28.dp)) {
+        Box(ReadingColumn) {
             if (state.text.isEmpty()) {
                 Text(
                     "Start writing your masterpiece…",
@@ -277,9 +277,7 @@ private fun WriterFooter(state: WriterState, theme: SkaldoriaTheme) {
 @Composable
 fun PreviewPanel(document: Document, theme: SkaldoriaTheme) {
     val presentationTheme = remember(theme) { theme.toPresentationTheme() }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 24.dp)) {
-        Text("LIVE PREVIEW", color = theme.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(16.dp))
+    Column(ReadingColumn) {
         document.blocks.forEach { block ->
             when (block) {
                 is Heading -> {

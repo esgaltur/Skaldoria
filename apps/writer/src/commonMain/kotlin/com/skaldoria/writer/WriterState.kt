@@ -13,8 +13,24 @@ import com.skaldoria.writer.parser.Heading
 import com.skaldoria.platform.*
 import com.skaldoria.platform.LocalFile as File
 
-enum class ViewMode { Edit, Split, Preview }
-enum class EditingMode { Visual, Source }
+/**
+ * How the Writer shows the document. One choice, so the document is on screen once: the old
+ * `Edit | Split | Preview` layouts and `Visual | Source` renderings made six combinations, and
+ * Split put the editor beside a preview of itself, which Visual mode already is.
+ */
+enum class WriterMode(val tooltip: String) {
+    /** Markdown takes shape as you type; its marks show only where the caret is. */
+    Visual("Visual — Markdown takes shape as you type"),
+
+    /** Every Markdown character, highlighted. */
+    Source("Source — every Markdown character, highlighted"),
+
+    /** The finished document, read-only. The only mode that draws diagrams, formulas and code. */
+    Preview("Preview — the finished document, with diagrams and formulas");
+
+    val isEditing: Boolean get() = this != Preview
+}
+
 enum class WriterFormat { Bold, Italic, Strikethrough, Code, Heading1, Heading2, Quote, List, Checklist }
 
 /** Owns the writer's document and UI state independently from Compose rendering. */
@@ -31,11 +47,11 @@ class WriterState(
     var currentFile by mutableStateOf<File?>(null)
         private set
 
-    var viewMode by mutableStateOf(ViewMode.Edit)
+    var mode by mutableStateOf(WriterMode.Visual)
         private set
 
-    var editingMode by mutableStateOf(EditingMode.Visual)
-        private set
+    /** Where the outline returns to from Preview, since it selects source text. */
+    private var lastEditingMode = WriterMode.Visual
 
     var isFocusMode by mutableStateOf(false)
         private set
@@ -88,13 +104,9 @@ class WriterState(
         errorMessage = null
     }
 
-    fun selectViewMode(mode: ViewMode) {
-        viewMode = mode
-        if (mode == ViewMode.Preview) isFocusMode = false
-    }
-
-    fun selectEditingMode(mode: EditingMode) {
-        editingMode = mode
+    fun selectMode(selected: WriterMode) {
+        mode = selected
+        if (selected.isEditing) lastEditingMode = selected else isFocusMode = false
     }
 
     fun toggleSidebar() {
@@ -102,7 +114,7 @@ class WriterState(
     }
 
     fun updateFocusMode(enabled: Boolean) {
-        if (viewMode != ViewMode.Preview) isFocusMode = enabled
+        if (mode.isEditing) isFocusMode = enabled
     }
 
     fun toggleFocusMode() {
@@ -150,14 +162,14 @@ class WriterState(
         val start = heading.textStart.coerceIn(0, text.length)
         val end = (start + heading.text.length).coerceAtMost(text.length)
         textValue = textValue.copy(selection = TextRange(start, end))
-        viewMode = ViewMode.Edit
+        if (!mode.isEditing) mode = lastEditingMode
         return true
     }
 
     companion object {
         const val STARTER_MARKDOWN = """# Welcome to Skaldoria Writer
 
-Write in **Visual** or **Source** mode, then use Split view for a live preview.
+Write in **Visual** mode and Markdown takes shape as you type. **Source** shows every Markdown character, and **Preview** shows the finished document, with diagrams and formulas.
 
 ## Start here
 

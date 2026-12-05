@@ -23,11 +23,11 @@ fun WriterState.handleWindowKeyEvent(
     if (event.type != KeyEventType.KeyDown) return false
     val commandModifier = event.isCtrlPressed || event.isMetaPressed
     return when {
-        commandModifier && event.key == Key.B && viewMode != ViewMode.Preview -> {
+        commandModifier && event.key == Key.B && mode.isEditing -> {
             applyFormat(WriterFormat.Bold)
             true
         }
-        commandModifier && event.key == Key.I && viewMode != ViewMode.Preview -> {
+        commandModifier && event.key == Key.I && mode.isEditing -> {
             applyFormat(WriterFormat.Italic)
             true
         }

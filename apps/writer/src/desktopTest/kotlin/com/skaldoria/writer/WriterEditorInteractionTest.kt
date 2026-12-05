@@ -43,20 +43,43 @@ class WriterEditorInteractionTest {
         assertEquals("**bold me**", state.text)
     }
 
+    /**
+     * One switch picks how the document is shown, and each choice shows it once. The old Split
+     * layout put the editor beside a preview of itself, which Visual mode already is.
+     */
     @Test
-    fun splitAndPreviewModesRenderParsedDocument() = runComposeUiTest {
+    fun everyModeShowsEitherTheEditorOrThePreviewNeverBoth() = runComposeUiTest {
         val state = WriterState("# Rendered heading\n\nBody")
         setWriterContent(state)
 
-        onNodeWithTag(WriterTestTags.viewMode(ViewMode.Split)).performClick()
-        waitForIdle()
-        onNodeWithTag(WriterTestTags.Editor).assertIsDisplayed()
-        onNodeWithTag(WriterTestTags.Preview).assertIsDisplayed()
+        WriterMode.entries.forEach { mode ->
+            onNodeWithTag(WriterTestTags.mode(mode)).performClick()
+            waitForIdle()
+            assertEquals(mode, state.mode)
+            if (mode == WriterMode.Preview) {
+                onNodeWithTag(WriterTestTags.Editor).assertDoesNotExist()
+                onNodeWithTag(WriterTestTags.Preview).assertIsDisplayed()
+            } else {
+                onNodeWithTag(WriterTestTags.Editor).assertIsDisplayed()
+                onNodeWithTag(WriterTestTags.Preview).assertDoesNotExist()
+            }
+        }
+    }
 
-        onNodeWithTag(WriterTestTags.viewMode(ViewMode.Preview)).performClick()
+    /** Visual and Source are two renderings of one editor: switching keeps the text and caret. */
+    @Test
+    fun switchingBetweenVisualAndSourceKeepsTextAndSelection() = runComposeUiTest {
+        val state = WriterState("# Title\n\nBody")
+        state.updateText(TextFieldValue("# Title\n\nBody", TextRange(9, 13)))
+        setWriterContent(state)
+
+        onNodeWithTag(WriterTestTags.mode(WriterMode.Source)).performClick()
         waitForIdle()
-        onNodeWithTag(WriterTestTags.Editor).assertDoesNotExist()
-        onNodeWithTag(WriterTestTags.Preview).assertIsDisplayed()
+        onNodeWithTag(WriterTestTags.mode(WriterMode.Visual)).performClick()
+        waitForIdle()
+
+        assertEquals("# Title\n\nBody", state.text)
+        assertEquals(TextRange(9, 13), state.textValue.selection)
     }
 
     @Test
@@ -87,7 +110,7 @@ class WriterEditorInteractionTest {
         assertTrue(state.isFocusMode)
         onNodeWithTag(WriterTestTags.Editor).assertIsDisplayed()
         onNodeWithTag(WriterTestTags.Outline).assertDoesNotExist()
-        onNodeWithTag(WriterTestTags.viewMode(ViewMode.Edit)).assertDoesNotExist()
+        onNodeWithTag(WriterTestTags.mode(WriterMode.Visual)).assertDoesNotExist()
     }
 
     /**
@@ -110,24 +133,22 @@ class WriterEditorInteractionTest {
         waitForIdle()
 
         assertFalse(state.isFocusMode, "the exit chip must leave focus mode")
-        onNodeWithTag(WriterTestTags.viewMode(ViewMode.Edit)).assertIsDisplayed()
+        onNodeWithTag(WriterTestTags.mode(WriterMode.Visual)).assertIsDisplayed()
     }
 
-    /** The writing row is about the editor pane, so it has nothing to offer in Preview. */
+    /** Formatting edits the source, so Preview, which can't be edited, has no formatting row. */
     @Test
-    fun previewHidesTheWritingRowButKeepsTheLayoutSwitch() = runComposeUiTest {
+    fun previewHidesFormattingButKeepsTheModeSwitch() = runComposeUiTest {
         val state = WriterState("# Title\n\nBody")
         setWriterContent(state)
 
         onNodeWithTag(WriterTestTags.format(WriterFormat.Bold)).assertIsDisplayed()
-        onNodeWithTag(WriterTestTags.editingMode(EditingMode.Visual)).assertIsDisplayed()
 
-        onNodeWithTag(WriterTestTags.viewMode(ViewMode.Preview)).performClick()
+        onNodeWithTag(WriterTestTags.mode(WriterMode.Preview)).performClick()
         waitForIdle()
 
         onNodeWithTag(WriterTestTags.format(WriterFormat.Bold)).assertDoesNotExist()
-        onNodeWithTag(WriterTestTags.editingMode(EditingMode.Visual)).assertDoesNotExist()
-        onNodeWithTag(WriterTestTags.viewMode(ViewMode.Edit)).assertIsDisplayed()
+        WriterMode.entries.forEach { onNodeWithTag(WriterTestTags.mode(it)).assertIsDisplayed() }
     }
 
     @Test

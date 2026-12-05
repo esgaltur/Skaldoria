@@ -13,7 +13,9 @@
     switching, the script stops the service and copies the database
     (/var/lib/skaldoria-accounts/accounts.db) to /var/backups/skaldoria (root, 0600). If the new
     release doesn't report healthy within 10 s, the previous release, its unit and that copy come
-    back. The newest three releases and five copies are kept.
+    back. The newest three releases are kept, and at most five copies. A daily timer
+    (skaldoria-accounts-prune.timer) deletes copies once they are 14 days old, so a deleted
+    account doesn't live on in them.
 
     nginx serves the service at /api/. That route is in services/relay/nginx-skaldoria.conf, which
     scripts/deploy-web.ps1 installs.
@@ -56,6 +58,7 @@ backups=/var/backups/skaldoria
 install -d -o root -g root -m 0755 "$root" "$root/releases" "$dir"
 install -o root -g root -m 0755 "$staged/skaldoria-accounts" "$dir/skaldoria-accounts"
 install -o root -g root -m 0644 "$staged/skaldoria-accounts.service" "$dir/skaldoria-accounts.service"
+install -o root -g root -m 0644 "$staged/skaldoria-accounts-prune.service" "$staged/skaldoria-accounts-prune.timer" "$dir/"
 rm -rf "$staged"
 # It runs on this processor before anything changes.
 "$dir/skaldoria-accounts" --version
@@ -126,6 +129,14 @@ ls -1dt "$root"/releases/* | tail -n +4 | while read -r stale; do
 done
 ls -1t "$backups"/accounts-*.db 2>/dev/null | tail -n +6 | while read -r stale; do rm -f "$stale" "$stale-wal"; done
 ls -1t "$backups"/accounts-*.service 2>/dev/null | tail -n +6 | while read -r stale; do rm -f "$stale"; done
+# And none older than 14 days, daily whether or not anything is deployed.
+for prune in skaldoria-accounts-prune.service skaldoria-accounts-prune.timer; do
+    install -o root -g root -m 0644 "$dir/$prune" "/etc/systemd/system/$prune"
+done
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/skaldoria-accounts-prune.service /etc/systemd/system/skaldoria-accounts-prune.timer
+systemctl enable --now skaldoria-accounts-prune.timer >/dev/null 2>&1
+systemctl start skaldoria-accounts-prune.service
 
 printf '\nAccounts release %s is live: %s\n' "$release" "$(curl --silent http://127.0.0.1:8099/api/health)"
 systemd-analyze security skaldoria-accounts --no-pager | tail -n 1
@@ -140,7 +151,8 @@ fi
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage the release on the Pi.' }
 $scriptFile = Join-Path $output 'deploy.sh'
 [IO.File]::WriteAllText($scriptFile, $remoteScript.Replace('__RELEASE__', $releaseId).Replace("`r`n", "`n"), [Text.UTF8Encoding]::new($false))
-& scp @sshOptions -q "$output/skaldoria-accounts" (Join-Path $service 'skaldoria-accounts.service') $scriptFile "${piLogin}:$staged/"
+$units = 'skaldoria-accounts.service', 'skaldoria-accounts-prune.service', 'skaldoria-accounts-prune.timer' | ForEach-Object { Join-Path $service $_ }
+& scp @sshOptions -q "$output/skaldoria-accounts" @units $scriptFile "${piLogin}:$staged/"
 if ($LASTEXITCODE -ne 0) { throw 'Uploading the release failed.' }
 & ssh @sshOptions $piLogin "bash $staged/deploy.sh"
 if ($LASTEXITCODE -ne 0) { throw "Deploying accounts release $releaseId failed; see above." }

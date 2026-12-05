@@ -35,6 +35,8 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 # The replacement coordinate for compose.components.resources
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+# Typed DOM and fetch for Kotlin/Wasm pages that are real HTML rather than a Compose canvas.
+kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.5.0" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 # Build-logic only: the conventions compile against these plugins' APIs.
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Your account · Skaldoria</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <style>
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: #0b0f19; color: #e2e8f0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+        header { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 20px; background: #0f172a; border-bottom: 1px solid #1e293b; }
+        .brand { color: #7dd3fc; font-weight: 800; font-size: 14px; letter-spacing: 3px; text-decoration: none; }
+        header span { color: #94a3b8; border-left: 1px solid #334155; padding-left: 14px; }
+        main { max-width: 720px; margin: 0 auto; padding: 28px 20px 64px; }
+        h1 { font-size: 24px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+        h2 { font-size: 16px; margin: 0 0 4px; }
+        p { margin: 0; }
+        .card { background: #111827; border: 1px solid #1e293b; border-radius: 14px; padding: 20px; margin-top: 16px; }
+        .hint { color: #94a3b8; font-size: 14px; margin-bottom: 12px; }
+        .profile { display: flex; align-items: center; gap: 16px; }
+        #profile-avatar { width: 56px; height: 56px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #38bdf8); color: #0b0f19; font-size: 24px; font-weight: 700; }
+        #profile-email, #profile-since { color: #94a3b8; overflow-wrap: anywhere; }
+        #device-list { list-style: none; padding: 0; margin: 0 0 14px; }
+        .device { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #1e293b; }
+        .device:first-child { border-top: 0; }
+        .device small { display: block; color: #94a3b8; font-size: 13px; }
+        .badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #7dd3fc; color: #0b0f19; font-size: 12px; font-weight: 600; }
+        button, .button { display: inline-block; padding: 7px 14px; border: 1px solid #334155; border-radius: 8px; background: #1e293b; color: #e2e8f0; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+        button:hover:not(:disabled), .button:hover { border-color: #7dd3fc; color: #7dd3fc; }
+        button:disabled { opacity: 0.5; cursor: default; }
+        :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+        .danger { border-color: #7f1d1d; }
+        .danger h2 { color: #fca5a5; }
+        label { display: block; margin: 12px 0 6px; font-size: 14px; }
+        input { width: 100%; max-width: 360px; padding: 8px 10px; border: 1px solid #334155; border-radius: 8px; background: #0b0f19; color: #e2e8f0; font: inherit; }
+        #delete-account { margin-top: 12px; background: #7f1d1d; border-color: #b91c1c; color: #fee2e2; }
+        #delete-account:hover:not(:disabled) { background: #991b1b; border-color: #ef4444; color: #fff; }
+        #account-error { margin-bottom: 16px; padding: 10px 14px; border: 1px solid #7f1d1d; border-radius: 10px; background: #450a0a; color: #fecaca; }
+        .actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        /* Google's "Sign in with Google" button, dark theme, pill, as in the suite bar. */
+        #signed-out-signin { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid #8e918f; border-radius: 999px; background: #131314; color: #e3e3e3; font: 500 14px/20px Roboto, system-ui, sans-serif; letter-spacing: 0.25px; text-decoration: none; }
+        #signed-out-signin:hover { background: #1f1f20; }
+        #signed-out-signin svg { width: 18px; height: 18px; }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="brand" href="/#/studio">SKALDORIA</a>
+        <span>Your account</span>
+    </header>
+    <main>
+        <p id="account-error" role="alert" hidden></p>
+        <p id="account-loading" role="status">Loading your account…</p>
+
+        <section id="signed-out" hidden>
+            <h1>Your account</h1>
+            <p id="signed-out-text" class="hint"></p>
+            <div class="actions">
+                <a id="signed-out-signin" href="/api/auth/google?return_to=%2Faccount%2F" hidden>
+                    <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                    Sign in with Google
+                </a>
+                <a class="button" href="/#/studio">Back to Skaldoria</a>
+            </div>
+        </section>
+
+        <div id="signed-in" hidden>
+            <section class="card profile" aria-labelledby="profile-name">
+                <div id="profile-avatar" aria-hidden="true"></div>
+                <div>
+                    <h1 id="profile-name"></h1>
+                    <p id="profile-email"></p>
+                    <p id="profile-since"></p>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="devices-heading">
+                <h2 id="devices-heading">Signed-in devices</h2>
+                <p class="hint">Each device shows when it signed in and when it was last used. Skaldoria doesn't record browsers or addresses.</p>
+                <ul id="device-list"></ul>
+                <button id="end-other-sessions" type="button">Sign out all other devices</button>
+            </section>
+
+            <section class="card" aria-labelledby="data-heading">
+                <h2 id="data-heading">Your data</h2>
+                <p class="hint">Download everything Skaldoria's server stores about you, as a JSON file. There are no documents in it: the server stores none.</p>
+                <a id="export-link" class="button" href="/api/account/export" download>Download my data</a>
+            </section>
+
+            <section class="card danger" aria-labelledby="delete-heading">
+                <h2 id="delete-heading">Delete account</h2>
+                <p class="hint">This deletes your account at once and signs out every device. Copies of the server's database, made when Skaldoria is updated, are deleted once they are 14 days old; then nothing of your account remains. Drafts in this browser stay here.</p>
+                <label for="delete-confirm">To confirm, type <strong id="delete-email"></strong></label>
+                <input id="delete-confirm" type="email" autocomplete="off" spellcheck="false">
+                <br>
+                <button id="delete-account" type="button" disabled>Delete my account</button>
+            </section>
+        </div>
+
+        <section id="deleted" hidden>
+            <h1>Your account is deleted</h1>
+            <p class="hint">Everything Skaldoria's server stored about you is gone, and every device is signed out. Drafts in this browser stay here.</p>
+            <div class="actions"><a class="button" href="/#/studio">Back to Skaldoria</a></div>
+        </section>
+    </main>
+    <script src="/account/skaldoria-account-page.js"></script>
+</body>
+</html>
