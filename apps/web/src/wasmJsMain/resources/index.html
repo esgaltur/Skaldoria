@@ -198,7 +198,26 @@
         .studio-tile { background:#0e7490; color:#cffafe; }.writer-tile { background:#3730a3; color:#e0e7ff; }
         .canvas-tile { background:#065f46; color:#a7f3d0; }.cv-tile { background:#6b21a8; color:#f3e8ff; font-size:18px; font-weight:700; }
         body:not([data-tool="studio"]) .studio-action { display:none; }
-        @media(max-width:700px) { .studio-action { display:none; } #suite-current-app { font-size:12px; } }
+        #account-control { position:relative; display:flex; align-items:center; margin-left:4px; }
+        #account-control[hidden] { display:none; }
+        /* Google's "Sign in with Google" button, dark theme, pill (developers.google.com/identity/branding-guidelines). */
+        #account-signin-link { display:flex; align-items:center; gap:10px; height:32px; padding:0 12px !important; background:#131314 !important; border:1px solid #8E918F !important; border-radius:999px !important; color:#E3E3E3 !important; font:500 14px/20px Roboto, system-ui, sans-serif !important; letter-spacing:0.25px; }
+        #account-signin-link:hover { background:#1F1F20 !important; color:#E3E3E3 !important; }
+        #account-signin-link:focus-visible { outline:2px solid #7dd3fc; outline-offset:2px; }
+        #account-signin-link .google-g { width:18px; height:18px; flex-shrink:0; }
+        #account-signin-link[hidden], #account-menu-button[hidden] { display:none !important; }
+        #account-menu-button { display:flex; align-items:center; gap:7px; padding:4px 10px 4px 5px !important; border-radius:999px !important; border:1px solid #334155 !important; }
+        #account-menu-button[aria-expanded="true"] { background:#26354b; border-color:#7dd3fc !important; color:#7dd3fc; }
+        #account-avatar { width:24px; height:24px; border-radius:50%; background:#0e7490; color:#cffafe; display:grid; place-items:center; font-size:12px; font-weight:700; flex-shrink:0; }
+        #account-name { max-width:160px; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+        #account-menu { position:absolute; right:0; top:42px; min-width:220px; padding:10px; border:1px solid #475569; border-radius:14px; background:#172033; box-shadow:0 18px 50px #0008; display:flex; flex-direction:column; gap:6px; z-index:110; }
+        #account-menu[hidden] { display:none; }
+        .account-menu-header { display:flex; flex-direction:column; gap:2px; padding:4px 8px 8px; border-bottom:1px solid #334155; }
+        .account-menu-header strong { color:#f8fafc; font-size:13px; overflow:hidden; text-overflow:ellipsis; }
+        .account-menu-header small { color:#94a3b8; font-size:11px; overflow:hidden; text-overflow:ellipsis; }
+        #account-signout-button { width:100%; text-align:left; padding:8px 10px !important; border-radius:8px !important; }
+        #account-signout-button:disabled { opacity:0.6; cursor:default; }
+        @media(max-width:700px) { .studio-action { display:none; } #suite-current-app { font-size:12px; } #account-name { display:none; } #account-signin-link .account-signin-text { display:none; } #account-signin-link { padding:0 7px !important; } }
     </style>
 </head>
 <body>
@@ -220,6 +239,23 @@
       <button class="studio-action" onclick="window.__skaldoriaSuiteAction?.('project')">Open project</button>
       <button id="audience-button" class="studio-action" aria-pressed="false" onclick="window.__skaldoriaSuiteAction?.('audience')">Audience window</button>
       <button onclick="window.__skaldoriaSuiteAction?.('fullscreen')" aria-label="Toggle browser fullscreen">⛶</button>
+      <div id="account-control" hidden>
+        <a id="account-signin-link" href="/api/auth/google" aria-label="Sign in with Google">
+          <svg class="google-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <span class="account-signin-text">Sign in with Google</span>
+        </a>
+        <button id="account-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" hidden>
+          <span id="account-avatar" aria-hidden="true"></span>
+          <span id="account-name"></span>
+        </button>
+        <div id="account-menu" role="menu" aria-label="Account" hidden>
+          <div class="account-menu-header">
+            <strong id="account-menu-name"></strong>
+            <small id="account-menu-email"></small>
+          </div>
+          <button id="account-signout-button" type="button" role="menuitem">Sign out</button>
+        </div>
+      </div>
     </nav>
     <div id="skaldoria-root"></div>
 
@@ -250,6 +286,7 @@
     <input id="skaldoria-file-input" type="file" accept=".md,.markdown,text/markdown,text/plain" style="display: none" />
 
     <script src="app-switcher.js"></script>
+    <script src="account-bar.js"></script>
     <script src="browser-platform.js"></script>
     <script src="skaldoria-web.js"></script>
 </body>

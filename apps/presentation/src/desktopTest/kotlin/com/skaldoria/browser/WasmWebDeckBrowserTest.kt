@@ -25,6 +25,10 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
     private var server: HttpServer? = null
     private var baseUrl: String = ""
+    @Volatile private var fakeAccountMeJson: String? = null
+    @Volatile private var lastLogoutContentType: String? = null
+    @Volatile private var lastLogoutOrigin: String? = null
+    @Volatile private var logoutCount: Int = 0
 
     private val customMarkdownDeck = """
         # First Wasm Slide
@@ -65,6 +69,28 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
     private fun serveRequest(exchange: HttpExchange, distDir: File) {
         val rawPath = exchange.requestURI.path.ifBlank { "/index.html" }
         val normalizedPath = if (rawPath == "/") "/index.html" else rawPath
+
+        if (normalizedPath == "/api/me") {
+            val payload = fakeAccountMeJson ?: """{"signedIn":false,"signInAvailable":false}"""
+            val bytes = payload.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+            exchange.responseHeaders.add("Cache-Control", "no-store")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            return
+        }
+
+        if (normalizedPath == "/api/auth/logout" && exchange.requestMethod == "POST") {
+            lastLogoutContentType = exchange.requestHeaders.getFirst("Content-Type")
+            lastLogoutOrigin = exchange.requestHeaders.getFirst("Origin")
+            logoutCount++
+            fakeAccountMeJson = """{"signedIn":false,"signInAvailable":true}"""
+            val bytes = """{"ok":true}""".toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            return
+        }
 
         if (normalizedPath == "/custom-deck.md") {
             val bytes = customMarkdownDeck.toByteArray(Charsets.UTF_8)
@@ -353,6 +379,56 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
         printWindow.waitForClose { page.reload() }
         assertTrue(pageErrors.isEmpty(), "Print window control produced errors: $pageErrors")
+    }
+
+    @Test
+    fun `suite bar shows account sign-in when available and signs out cleanly`() {
+        Assumptions.assumeTrue(server != null, "Requires local test server to fake /api/me")
+        page.setViewportSize(1280, 720)
+        try {
+            // When the accounts API is absent (or reports signInAvailable: false), the bar stays clean.
+            fakeAccountMeJson = """{"signedIn":false,"signInAvailable":false}"""
+            page.navigate("$baseUrl/index.html#/studio")
+            page.waitForFunction("() => window.__skaldoriaAccount && window.__skaldoriaAccount.state.loaded")
+            assertTrue(page.locator("#account-control").isHidden, "Account control should stay hidden when unavailable")
+
+            // When sign-in is available, the link preserves the active hash route as return_to.
+            fakeAccountMeJson = """{"signedIn":false,"signInAvailable":true}"""
+            page.navigate("$baseUrl/index.html#/writer")
+            page.evaluate("() => window.__skaldoriaAccount.refresh()")
+            page.waitForFunction("() => window.__skaldoriaAccount && window.__skaldoriaAccount.state.signInAvailable === true")
+            assertTrue(page.locator("#account-signin-link").isVisible, "Sign-in link should be visible")
+            assertEquals(
+                "/api/auth/google?return_to=%2F%23%2Fwriter",
+                page.locator("#account-signin-link").getAttribute("href"),
+                "Sign-in link should carry the current route"
+            )
+
+            // When signed in, the bar shows the user's name and avatar, and Sign out posts JSON same-origin.
+            logoutCount = 0
+            lastLogoutContentType = null
+            lastLogoutOrigin = null
+            fakeAccountMeJson = """{"signedIn":true,"signInAvailable":true,"account":{"id":"a1","email":"ada@example.org","name":"Ada Lovelace"}}"""
+            page.evaluate("() => window.__skaldoriaAccount.refresh()")
+            page.waitForFunction("() => window.__skaldoriaAccount.state.signedIn === true")
+            assertTrue(page.locator("#account-menu-button").isVisible, "Signed-in account button should be visible")
+            assertEquals("A", page.locator("#account-avatar").textContent())
+            assertEquals("Ada Lovelace", page.locator("#account-name").textContent())
+
+            page.locator("#account-menu-button").click()
+            assertTrue(page.locator("#account-menu").isVisible, "Account menu should open")
+            assertEquals("ada@example.org", page.locator("#account-menu-email").textContent())
+
+            page.locator("#account-signout-button").click()
+            page.waitForFunction("() => window.__skaldoriaAccount.state.signedIn === false")
+            assertEquals(1, logoutCount, "Sign out should call POST /api/auth/logout once")
+            assertEquals("application/json", lastLogoutContentType, "Logout must send application/json")
+            assertEquals(baseUrl, lastLogoutOrigin, "Logout must carry same-origin Origin header")
+            assertTrue(page.locator("#account-signin-link").isVisible, "Sign-in link should return after sign-out")
+            assertTrue(pageErrors.isEmpty(), "Account bar produced console/page errors: $pageErrors")
+        } finally {
+            fakeAccountMeJson = null
+        }
     }
 
     /** Chooses Export → Export PDF Presentation in the Studio top bar. */
