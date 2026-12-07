@@ -32,6 +32,11 @@ class KotlinMultiplatformConventionPlugin : Plugin<Project> {
         // its native rendering library on desktop tests.
         tasks.withType<Test>().configureEach {
             jvmArgs("--enable-native-access=ALL-UNNAMED")
+            if (providers.gradleProperty("skipRenderTests").isPresent ||
+                providers.gradleProperty("skipRobotTests").isPresent
+            ) {
+                systemProperty("skaldoria.skipRobotTests", "true")
+            }
         }
     }
 }
