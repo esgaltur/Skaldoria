@@ -244,4 +244,119 @@ class CanvasStateTest {
 
         assertEquals(listOf(near.id), visible.map { it.id })
     }
+
+    @Test
+    fun testBulkShapeAndColorUpdatesShareSingleUndoStep() {
+        val state = CanvasState(CanvasDocument())
+        val n1 = state.addNode(Offset(0f, 0f), shape = NodeShape.Card, color = NodeColor.Default)
+        val n2 = state.addNode(Offset(300f, 0f), shape = NodeShape.Rectangle, color = NodeColor.Indigo)
+        state.selectAll()
+
+        state.updateSelectedNodesShape(NodeShape.Diamond)
+        assertTrue(state.nodes.all { it.shape == NodeShape.Diamond })
+
+        state.updateSelectedNodesColor(NodeColor.Emerald)
+        assertTrue(state.nodes.all { it.color == NodeColor.Emerald })
+
+        // Single undo reverts both nodes' color at once
+        state.undo()
+        assertEquals(NodeColor.Default, state.nodes.first { it.id == n1.id }.color)
+        assertEquals(NodeColor.Indigo, state.nodes.first { it.id == n2.id }.color)
+
+        // Second undo reverts both nodes' shape at once
+        state.undo()
+        assertEquals(NodeShape.Card, state.nodes.first { it.id == n1.id }.shape)
+        assertEquals(NodeShape.Rectangle, state.nodes.first { it.id == n2.id }.shape)
+    }
+
+    @Test
+    fun testBringToFrontAndSendToBackZOrder() {
+        val state = CanvasState(CanvasDocument())
+        val n1 = state.addNode(Offset(0f, 0f))
+        val n2 = state.addNode(Offset(50f, 0f))
+        val n3 = state.addNode(Offset(100f, 0f))
+        assertTrue(n1.zIndex < n2.zIndex && n2.zIndex < n3.zIndex)
+
+        state.selectNode(n1.id)
+        state.bringSelectedToFront()
+        assertTrue(state.nodes.first { it.id == n1.id }.zIndex > state.nodes.first { it.id == n3.id }.zIndex)
+
+        state.sendSelectedToBack()
+        assertTrue(state.nodes.first { it.id == n1.id }.zIndex < state.nodes.first { it.id == n2.id }.zIndex)
+
+        state.undo()
+        assertTrue(state.nodes.first { it.id == n1.id }.zIndex > state.nodes.first { it.id == n3.id }.zIndex)
+    }
+
+    @Test
+    fun testDuplicateSelectedCopiesInternalEdgesAndOffsetsNodes() {
+        val state = CanvasState(CanvasDocument())
+        val n1 = state.addNode(Offset(100f, 100f), markdown = "# One", color = NodeColor.Cyan, shape = NodeShape.Cylinder)
+        val n2 = state.addNode(Offset(400f, 100f), markdown = "# Two")
+        val n3 = state.addNode(Offset(700f, 100f), markdown = "# Three")
+        state.addEdge(n1.id, n2.id, label = "Internal", style = EdgeStyle.Dashed)
+        state.addEdge(n2.id, n3.id, label = "External")
+
+        state.selectNode(n1.id, multiSelect = false)
+        state.selectNode(n2.id, multiSelect = true)
+
+        val copies = state.duplicateSelected(Offset(40f, 50f))
+        assertEquals(2, copies.size)
+        assertEquals(5, state.nodes.size)
+        assertEquals(copies.map { it.id }.toSet(), state.selectedNodeIds)
+        assertEquals(140f, copies.first { it.markdown == "# One" }.x)
+        assertEquals(150f, copies.first { it.markdown == "# One" }.y)
+        assertEquals(NodeShape.Cylinder, copies.first { it.markdown == "# One" }.shape)
+
+        // Only the internal edge (n1 -> n2) should be duplicated, not (n2 -> n3)
+        assertEquals(3, state.edges.size)
+        val copiedEdge = state.edges.last()
+        assertEquals("Internal", copiedEdge.label)
+        assertEquals(EdgeStyle.Dashed, copiedEdge.style)
+        assertTrue(copiedEdge.fromNodeId in state.selectedNodeIds)
+        assertTrue(copiedEdge.toNodeId in state.selectedNodeIds)
+
+        // Single undo restores the original 3 nodes and 2 edges
+        state.undo()
+        assertEquals(3, state.nodes.size)
+        assertEquals(2, state.edges.size)
+    }
+
+    @Test
+    fun testNudgeSelectedNodesAndSpacePanningAndAdditiveMarquee() {
+        val state = CanvasState(CanvasDocument())
+        assertFalse(state.canUndo)
+        assertFalse(state.canRedo)
+
+        val n1 = state.addNode(Offset(50f, 50f), width = 100f, height = 100f)
+        val n2 = state.addNode(Offset(400f, 400f), width = 100f, height = 100f)
+        assertTrue(state.canUndo)
+
+        // Nudge n2 (currently selected)
+        state.nudgeSelectedNodes(Offset(10f, -40f))
+        assertEquals(410f, state.nodes.first { it.id == n2.id }.x)
+        assertEquals(360f, state.nodes.first { it.id == n2.id }.y)
+        state.undo()
+        assertTrue(state.canRedo)
+        assertEquals(400f, state.nodes.first { it.id == n2.id }.x)
+        assertEquals(400f, state.nodes.first { it.id == n2.id }.y)
+
+        // Additive marquee adds n1 while keeping n2 selected
+        state.selectNode(n2.id)
+        state.applyMarqueeSelection(Rect(0f, 0f, 200f, 200f), additive = true)
+        assertEquals(setOf(n1.id, n2.id), state.selectedNodeIds)
+
+        // Temporary Space panning preserves activeTool and ignores while editing
+        state.selectTool(CanvasTool.Connect)
+        state.updateSpacePanning(true)
+        assertEquals(CanvasTool.Pan, state.effectiveTool)
+        assertEquals(CanvasTool.Connect, state.activeTool)
+        state.updateSpacePanning(false)
+        assertEquals(CanvasTool.Connect, state.effectiveTool)
+
+        state.editingNodeId = n1.id
+        state.updateSpacePanning(true)
+        assertFalse(state.isSpacePanning)
+        assertEquals(CanvasTool.Connect, state.effectiveTool)
+    }
 }

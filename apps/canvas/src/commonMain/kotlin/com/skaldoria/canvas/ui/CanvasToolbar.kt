@@ -102,8 +102,8 @@ fun CanvasToolbar(
             // Interactive Tool Modes
             ToolbarIconButton(
                 icon = Icons.Default.NearMe,
-                tooltip = "Select Tool (V) — Click & Marquee select",
-                tint = if (state.activeTool == com.skaldoria.canvas.state.CanvasTool.Select) currentTheme.primary else currentTheme.textSecondary,
+                tooltip = "Select Tool (V) — Click, Shift+Click & Marquee select",
+                tint = if (state.effectiveTool == com.skaldoria.canvas.state.CanvasTool.Select) currentTheme.primary else currentTheme.textSecondary,
                 isDark = currentTheme.isDark,
                 onClick = { state.selectTool(com.skaldoria.canvas.state.CanvasTool.Select) }
             )
@@ -111,15 +111,15 @@ fun CanvasToolbar(
             ToolbarIconButton(
                 icon = Icons.Default.Timeline,
                 tooltip = "Connect Tool (C) — Drag between cards to link",
-                tint = if (state.activeTool == com.skaldoria.canvas.state.CanvasTool.Connect) currentTheme.primary else currentTheme.textSecondary,
+                tint = if (state.effectiveTool == com.skaldoria.canvas.state.CanvasTool.Connect) currentTheme.primary else currentTheme.textSecondary,
                 isDark = currentTheme.isDark,
                 onClick = { state.selectTool(com.skaldoria.canvas.state.CanvasTool.Connect) }
             )
 
             ToolbarIconButton(
                 icon = Icons.Default.PanTool,
-                tooltip = "Pan Tool (H / Space) — Drag to move around infinite canvas",
-                tint = if (state.activeTool == com.skaldoria.canvas.state.CanvasTool.Pan) currentTheme.primary else currentTheme.textSecondary,
+                tooltip = "Pan Tool (H or hold Space) — Drag to move around infinite canvas",
+                tint = if (state.effectiveTool == com.skaldoria.canvas.state.CanvasTool.Pan) currentTheme.primary else currentTheme.textSecondary,
                 isDark = currentTheme.isDark,
                 onClick = { state.selectTool(com.skaldoria.canvas.state.CanvasTool.Pan) }
             )
@@ -145,7 +145,7 @@ fun CanvasToolbar(
                             text = { Text(shape.name) },
                             onClick = {
                                 val centerCanvas = state.viewport.screenToCanvas(CanvasPoint(screenWidth / 2f, screenHeight / 2f))
-                                state.addNode(centerCanvas, shape = shape)
+                                state.addNode(centerCanvas, shape = shape, startEditing = true)
                                 showAddNodeMenu = false
                             }
                         )
@@ -183,16 +183,18 @@ fun CanvasToolbar(
             ToolbarIconButton(
                 icon = Icons.AutoMirrored.Filled.Undo,
                 tooltip = "Undo (Ctrl+Z)",
-                tint = currentTheme.textSecondary,
+                tint = if (state.canUndo) currentTheme.textSecondary else currentTheme.textMuted.copy(alpha = 0.45f),
                 isDark = currentTheme.isDark,
+                enabled = state.canUndo,
                 onClick = { state.undo() }
             )
 
             ToolbarIconButton(
                 icon = Icons.AutoMirrored.Filled.Redo,
                 tooltip = "Redo (Ctrl+Y)",
-                tint = currentTheme.textSecondary,
+                tint = if (state.canRedo) currentTheme.textSecondary else currentTheme.textMuted.copy(alpha = 0.45f),
                 isDark = currentTheme.isDark,
+                enabled = state.canRedo,
                 onClick = { state.redo() }
             )
 
@@ -347,12 +349,14 @@ private fun ToolbarIconButton(
     tooltip: String,
     tint: Color,
     isDark: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val skaldoriaTheme = if (isDark) com.skaldoria.shared.ui.theme.Themes.Nord else com.skaldoria.shared.ui.theme.Themes.Light
     EditorTooltip(text = tooltip, theme = skaldoriaTheme) {
         IconButton(
             onClick = onClick,
+            enabled = enabled,
             modifier = Modifier.size(28.dp)
         ) {
             Icon(

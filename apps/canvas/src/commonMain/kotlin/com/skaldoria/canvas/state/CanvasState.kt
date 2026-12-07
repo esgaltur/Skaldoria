@@ -30,9 +30,24 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
     var activeTool by mutableStateOf(CanvasTool.Select)
         private set
 
+    /** True while the user holds Spacebar for temporary hand panning. */
+    var isSpacePanning by mutableStateOf(false)
+        private set
+
+    /** Active interaction tool, accounting for temporary Space-hold panning. */
+    val effectiveTool: CanvasTool
+        get() = if (isSpacePanning) CanvasTool.Pan else activeTool
+
     var selectedNodeIds by mutableStateOf(setOf<String>())
     var selectedEdgeId by mutableStateOf<String?>(null)
     var editingNodeId by mutableStateOf<String?>(null)
+    /** Node currently open in the optional Markdown Source Drawer, or null when closed. */
+    var sourceDrawerNodeId by mutableStateOf<String?>(null)
+        private set
+
+    /** True whenever a text field (inline node editor or Markdown source drawer) owns keyboard input. */
+    val isTextEditing: Boolean
+        get() = editingNodeId != null || sourceDrawerNodeId != null
 
     // Interactive connection in progress
     var connectingSourceNodeId by mutableStateOf<String?>(null)
@@ -46,9 +61,12 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         private set
 
     // History for Undo / Redo
-    private val undoStack = mutableListOf<CanvasDocument>()
-    private val redoStack = mutableListOf<CanvasDocument>()
+    private val undoStack = mutableStateListOf<CanvasDocument>()
+    private val redoStack = mutableStateListOf<CanvasDocument>()
     private var nodeTransformStart: CanvasDocument? = null
+
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
 
     val nodes: List<CanvasNode> get() = document.nodes
     val edges: List<CanvasEdge> get() = document.edges
@@ -65,6 +83,21 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
 
     private val savedViewport: CanvasViewport get() = document.viewport
 
+    /** Opens the side Markdown Source Drawer for [nodeId], exiting inline editing if active. */
+    fun openSourceDrawer(nodeId: String) {
+        if (nodes.none { it.id == nodeId }) return
+        selectedNodeIds = setOf(nodeId)
+        selectedEdgeId = null
+        editingNodeId = null
+        isSpacePanning = false
+        sourceDrawerNodeId = nodeId
+    }
+
+    /** Closes the Markdown Source Drawer while keeping the node selected. */
+    fun closeSourceDrawer() {
+        sourceDrawerNodeId = null
+    }
+
     /**
      * Starts a tour: the whole board, then every card in [CanvasReadingOrder] — the order the deck
      * export uses. Does nothing on an empty board. Clears selection and any edit in progress, since
@@ -72,10 +105,12 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
      */
     fun startPresentation() {
         if (nodes.isEmpty()) return
+        isSpacePanning = false
         cancelConnection()
         cancelMarquee()
         clearSelection()
         editingNodeId = null
+        sourceDrawerNodeId = null
         val stops = listOf(PresentationStop.Overview) +
             CanvasReadingOrder.of(document).map { PresentationStop.Card(it.id) }
         presentation = CanvasPresentation(stops, startCamera = document.viewport)
@@ -87,10 +122,23 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
     }
 
     fun selectTool(tool: CanvasTool) {
-        if (activeTool == tool) return
+        if (activeTool == tool && !isSpacePanning) return
+        isSpacePanning = false
         cancelConnection()
         cancelMarquee()
         activeTool = tool
+    }
+
+    /** Toggles temporary Space-hold panning without mutating [activeTool]. */
+    fun updateSpacePanning(active: Boolean) {
+        if (active) {
+            if (presentation != null || isTextEditing || isSpacePanning) return
+            cancelConnection()
+            cancelMarquee()
+            isSpacePanning = true
+        } else {
+            isSpacePanning = false
+        }
     }
 
     fun beginMarquee(screenPosition: CanvasPoint) {
@@ -147,6 +195,7 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         selectedNodeIds = selectedNodeIds.filterTo(HashSet()) { it in nodeIds }
         if (snapshot.edges.none { it.id == selectedEdgeId }) selectedEdgeId = null
         if (editingNodeId !in nodeIds) editingNodeId = null
+        if (sourceDrawerNodeId !in nodeIds) sourceDrawerNodeId = null
         isDirty = true
     }
 
@@ -245,11 +294,12 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
 
     fun addNode(
         canvasPos: CanvasPoint,
-        markdown: String = "## New Card\n\nEnter markdown here...",
+        markdown: String = "",
         color: NodeColor = NodeColor.Default,
         width: Float = CanvasNode.DEFAULT_WIDTH,
         height: Float = CanvasNode.DEFAULT_HEIGHT,
-        shape: NodeShape = NodeShape.Card
+        shape: NodeShape = NodeShape.Card,
+        startEditing: Boolean = false
     ): CanvasNode {
         pushHistory()
         val nextZ = (nodes.maxOfOrNull { it.zIndex } ?: 0) + 1
@@ -267,6 +317,8 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         document = document.copy(nodes = document.nodes + newNode)
         selectedNodeIds = setOf(newNode.id)
         selectedEdgeId = null
+        sourceDrawerNodeId = null
+        editingNodeId = if (startEditing) newNode.id else null
         return newNode
     }
 
@@ -285,6 +337,102 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         pushHistory()
         document = document.copy(
             nodes = nodes.map { if (it.id == nodeId) it.copy(color = newColor) else it }
+        )
+    }
+
+    fun updateSelectedNodesColor(newColor: NodeColor) {
+        val targets = nodes.filter { it.id in selectedNodeIds }
+        if (targets.isEmpty() || targets.all { it.color == newColor }) return
+        pushHistory()
+        document = document.copy(
+            nodes = nodes.map { if (it.id in selectedNodeIds) it.copy(color = newColor) else it }
+        )
+    }
+
+    fun updateSelectedNodesShape(newShape: NodeShape) {
+        val targets = nodes.filter { it.id in selectedNodeIds }
+        if (targets.isEmpty() || targets.all { it.shape == newShape }) return
+        pushHistory()
+        document = document.copy(
+            nodes = nodes.map { if (it.id in selectedNodeIds) it.copy(shape = newShape) else it }
+        )
+    }
+
+    fun bringSelectedToFront() {
+        val selected = nodes.filter { it.id in selectedNodeIds }.sortedBy { it.zIndex }
+        if (selected.isEmpty() || selected.size == nodes.size) return
+        val maxOtherZ = nodes.filterNot { it.id in selectedNodeIds }.maxOfOrNull { it.zIndex } ?: return
+        if (selected.first().zIndex > maxOtherZ) return
+        pushHistory()
+        val newZById = selected.mapIndexed { index, node -> node.id to (maxOtherZ + 1 + index) }.toMap()
+        document = document.copy(
+            nodes = nodes.map { node -> newZById[node.id]?.let { node.copy(zIndex = it) } ?: node }
+        )
+    }
+
+    fun sendSelectedToBack() {
+        val selected = nodes.filter { it.id in selectedNodeIds }.sortedBy { it.zIndex }
+        if (selected.isEmpty() || selected.size == nodes.size) return
+        val minOtherZ = nodes.filterNot { it.id in selectedNodeIds }.minOfOrNull { it.zIndex } ?: return
+        if (selected.last().zIndex < minOtherZ) return
+        pushHistory()
+        val startZ = minOtherZ - selected.size
+        val newZById = selected.mapIndexed { index, node -> node.id to (startZ + index) }.toMap()
+        document = document.copy(
+            nodes = nodes.map { node -> newZById[node.id]?.let { node.copy(zIndex = it) } ?: node }
+        )
+    }
+
+    /**
+     * Duplicates all selected nodes (and any edges whose endpoints are both selected),
+     * offsetting them by [offset] and selecting the new copies in a single undoable step.
+     */
+    fun duplicateSelected(offset: CanvasPoint = CanvasPoint(40f, 40f)): List<CanvasNode> {
+        val selected = nodes.filter { it.id in selectedNodeIds }.sortedBy { it.zIndex }
+        if (selected.isEmpty()) return emptyList()
+        pushHistory()
+
+        var nextZ = (nodes.maxOfOrNull { it.zIndex } ?: 0) + 1
+        val idRemap = HashMap<String, String>(selected.size)
+        val copies = selected.map { original ->
+            val copyId = Uuid.random().toString()
+            idRemap[original.id] = copyId
+            original.copy(
+                id = copyId,
+                x = original.x + offset.x,
+                y = original.y + offset.y,
+                zIndex = nextZ++
+            )
+        }
+        val copiedEdges = edges.mapNotNull { edge ->
+            val newFrom = idRemap[edge.fromNodeId]
+            val newTo = idRemap[edge.toNodeId]
+            if (newFrom != null && newTo != null) {
+                edge.copy(id = Uuid.random().toString(), fromNodeId = newFrom, toNodeId = newTo)
+            } else null
+        }
+
+        document = document.copy(
+            nodes = document.nodes + copies,
+            edges = document.edges + copiedEdges
+        )
+        selectedNodeIds = copies.map { it.id }.toSet()
+        selectedEdgeId = null
+        editingNodeId = null
+        sourceDrawerNodeId = null
+        return copies
+    }
+
+    /** Moves selected nodes by [deltaCanvas] as a discrete, undoable action (e.g. arrow-key nudge). */
+    fun nudgeSelectedNodes(deltaCanvas: CanvasPoint) {
+        if (selectedNodeIds.isEmpty() || (deltaCanvas.x == 0f && deltaCanvas.y == 0f)) return
+        pushHistory()
+        document = document.copy(
+            nodes = nodes.map { node ->
+                if (node.id in selectedNodeIds) {
+                    node.copy(x = node.x + deltaCanvas.x, y = node.y + deltaCanvas.y)
+                } else node
+            }
         )
     }
 
@@ -338,6 +486,7 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         selectedNodeIds = emptySet()
         selectedEdgeId = null
         editingNodeId = null
+        sourceDrawerNodeId = null
     }
 
     // --- Edge Operations ---
@@ -472,8 +621,10 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
             } else {
                 selectedNodeIds + nodeId
             }
+            if (selectedNodeIds.size != 1) sourceDrawerNodeId = null
         } else {
             selectedNodeIds = setOf(nodeId)
+            if (sourceDrawerNodeId != null) sourceDrawerNodeId = nodeId
         }
         selectedEdgeId = null
     }
@@ -482,20 +633,23 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         selectedEdgeId = edgeId
         selectedNodeIds = emptySet()
         editingNodeId = null
+        sourceDrawerNodeId = null
     }
 
     fun selectAll() {
         selectedNodeIds = nodes.map { it.id }.toSet()
         selectedEdgeId = null
+        sourceDrawerNodeId = null
     }
 
     fun clearSelection() {
         selectedNodeIds = emptySet()
         selectedEdgeId = null
         editingNodeId = null
+        sourceDrawerNodeId = null
     }
 
-    fun applyMarqueeSelection(screenRect: CanvasRect) {
+    fun applyMarqueeSelection(screenRect: CanvasRect, additive: Boolean = false) {
         val canvasTopLeft = viewport.screenToCanvas(screenRect.topLeft)
         val canvasBottomRight = viewport.screenToCanvas(screenRect.bottomRight)
         val canvasRect = CanvasRect(
@@ -505,7 +659,7 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
             maxOf(canvasTopLeft.y, canvasBottomRight.y)
         )
         val intersectingIds = nodes.filter { it.bounds.overlaps(canvasRect) }.map { it.id }.toSet()
-        selectedNodeIds = intersectingIds
+        selectedNodeIds = if (additive) selectedNodeIds + intersectingIds else intersectingIds
         selectedEdgeId = null
     }
 
@@ -548,9 +702,11 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
         document = doc
         currentFilePath = filePath
         isDirty = false
+        isSpacePanning = false
         selectedNodeIds = emptySet()
         selectedEdgeId = null
         editingNodeId = null
+        sourceDrawerNodeId = null
         nodeTransformStart = null
         undoStack.clear()
         redoStack.clear()

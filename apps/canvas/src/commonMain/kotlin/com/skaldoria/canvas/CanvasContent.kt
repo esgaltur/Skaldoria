@@ -69,17 +69,60 @@ fun canvasWindowTitle(state: CanvasState): String {
     return "${state.document.title}$dirtyMark — Skaldoria Canvas ${BuildInfo.DISPLAY_VERSION}"
 }
 
+private const val NUDGE_STEP_PX = 10f
+private const val NUDGE_SHIFT_STEP_PX = 40f
+
 fun CanvasState.handleKeyEvent(event: KeyEvent): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    presentation?.let { return it.handleKey(event.key, onExit = ::stopPresentation) }
-    val commandModifier = event.isCtrlPressed || event.isMetaPressed
+    val isKeyDown = when (event.type) {
+        KeyEventType.KeyDown -> true
+        KeyEventType.KeyUp -> false
+        else -> return false
+    }
+    return handleShortcutKey(
+        key = event.key,
+        isKeyDown = isKeyDown,
+        isCommand = event.isCtrlPressed || event.isMetaPressed,
+        isShift = event.isShiftPressed
+    )
+}
+
+/**
+ * Single source of truth for Canvas board keyboard shortcuts across Desktop and Web.
+ */
+fun CanvasState.handleShortcutKey(
+    key: Key,
+    isKeyDown: Boolean,
+    isCommand: Boolean,
+    isShift: Boolean
+): Boolean {
+    presentation?.let {
+        if (!isKeyDown) return false
+        return it.handleKey(key, onExit = ::stopPresentation)
+    }
+
+    // Spacebar hold switches temporarily to Pan mode while not editing text.
+    if (key == Key.Spacebar && !isTextEditing) {
+        return if (isKeyDown) {
+            if (!isCommand) {
+                updateSpacePanning(true)
+                true
+            } else false
+        } else {
+            if (isSpacePanning) {
+                updateSpacePanning(false)
+                true
+            } else false
+        }
+    }
+
+    if (!isKeyDown) return false
 
     return when {
-        event.key == Key.F5 && editingNodeId == null -> {
+        key == Key.F5 && !isTextEditing -> {
             startPresentation()
             true
         }
-        (event.key == Key.Delete || event.key == Key.Backspace) && editingNodeId == null -> {
+        (key == Key.Delete || key == Key.Backspace) && !isTextEditing -> {
             when {
                 selectedEdgeId != null -> deleteEdge(requireNotNull(selectedEdgeId))
                 selectedNodeIds.isNotEmpty() -> deleteSelected()
@@ -87,37 +130,62 @@ fun CanvasState.handleKeyEvent(event: KeyEvent): Boolean {
             }
             true
         }
-        commandModifier && event.key == Key.Z && event.isShiftPressed -> {
+        isCommand && key == Key.Z && isShift && !isTextEditing -> {
             redo()
             true
         }
-        commandModifier && event.key == Key.Z -> {
+        isCommand && key == Key.Z && !isTextEditing -> {
             undo()
             true
         }
-        commandModifier && event.key == Key.Y -> {
+        isCommand && key == Key.Y && !isTextEditing -> {
             redo()
             true
         }
-        commandModifier && event.key == Key.A && editingNodeId == null -> {
+        isCommand && key == Key.A && !isTextEditing -> {
             selectAll()
             true
         }
-        event.key == Key.V && !commandModifier && editingNodeId == null -> {
+        isCommand && key == Key.D && !isTextEditing && selectedNodeIds.isNotEmpty() -> {
+            duplicateSelected()
+            true
+        }
+        !isCommand && !isTextEditing && selectedNodeIds.isNotEmpty() &&
+            key in setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown) -> {
+            val step = if (isShift) NUDGE_SHIFT_STEP_PX else NUDGE_STEP_PX
+            val delta = when (key) {
+                Key.DirectionLeft -> com.skaldoria.canvas.model.CanvasPoint(-step, 0f)
+                Key.DirectionRight -> com.skaldoria.canvas.model.CanvasPoint(step, 0f)
+                Key.DirectionUp -> com.skaldoria.canvas.model.CanvasPoint(0f, -step)
+                Key.DirectionDown -> com.skaldoria.canvas.model.CanvasPoint(0f, step)
+                else -> com.skaldoria.canvas.model.CanvasPoint.Zero
+            }
+            nudgeSelectedNodes(delta)
+            true
+        }
+        key == Key.Enter && !isCommand && !isTextEditing && selectedNodeIds.size == 1 -> {
+            editingNodeId = selectedNodeIds.first()
+            true
+        }
+        key == Key.V && !isCommand && !isTextEditing -> {
             selectTool(CanvasTool.Select)
             true
         }
-        event.key == Key.C && !commandModifier && editingNodeId == null -> {
+        key == Key.C && !isCommand && !isTextEditing -> {
             selectTool(CanvasTool.Connect)
             true
         }
-        event.key == Key.H && !commandModifier && editingNodeId == null -> {
+        key == Key.H && !isCommand && !isTextEditing -> {
             selectTool(CanvasTool.Pan)
             true
         }
-        event.key == Key.Escape -> {
-            cancelConnection()
-            clearSelection()
+        key == Key.Escape -> {
+            when {
+                sourceDrawerNodeId != null -> closeSourceDrawer()
+                editingNodeId != null -> editingNodeId = null
+                connectingSourceNodeId != null -> cancelConnection()
+                else -> clearSelection()
+            }
             true
         }
         else -> false

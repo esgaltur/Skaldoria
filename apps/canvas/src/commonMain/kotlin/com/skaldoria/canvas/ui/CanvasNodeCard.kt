@@ -21,10 +21,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skaldoria.canvas.model.*
@@ -95,7 +99,11 @@ fun CanvasNodeCard(
      * fade layer ahead of the offset, so the card renders into a layer at the origin and is
      * clipped away.
      */
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    onSecondaryClick: ((screenPos: CanvasPoint) -> Unit)? = null,
+    onInteract: (() -> Unit)? = null,
+    onFinishEditing: (() -> Unit)? = null,
+    inlineEditorController: CanvasInlineEditorController? = null
 ) {
     val isSelected = state.selectedNodeIds.contains(node.id)
     val isEditing = state.editingNodeId == node.id
@@ -164,6 +172,8 @@ fun CanvasNodeCard(
         else -> BorderStroke(1.dp, theme.cardBorder.copy(alpha = 0.6f))
     }
 
+    val effectiveTool = state.effectiveTool
+
     Box(
         modifier = modifier
             .offset { IntOffset(screenPos.x.roundToInt(), screenPos.y.roundToInt()) }
@@ -183,54 +193,77 @@ fun CanvasNodeCard(
             )
             .then(if (isEditing && !editsInPlace) Modifier else Modifier.nodeOutline(nodeShape, cardBg, borderStroke, isSelected, theme))
             .testTag(CanvasTestTags.node(node.id))
-            .pointerInput(node.id, zoom, isEditing, state.activeTool) {
+            .pointerInput(node.id, zoom, isEditing, effectiveTool) {
                 if (!isEditing) {
                     detectCanvasGestures(
                         onMiddleDrag = { delta ->
                             state.panBy(delta.toCanvasPoint())
                         },
                         onTap = {
-                            if (state.activeTool != CanvasTool.Pan) {
+                            onInteract?.invoke()
+                            if (state.effectiveTool != CanvasTool.Pan) {
                                 state.selectNode(node.id, multiSelect = false)
                             }
                         },
+                        onShiftTap = {
+                            onInteract?.invoke()
+                            if (state.effectiveTool != CanvasTool.Pan) {
+                                state.selectNode(node.id, multiSelect = true)
+                            }
+                        },
                         onDoubleTap = {
-                            if (state.activeTool == CanvasTool.Select) {
+                            if (state.effectiveTool == CanvasTool.Select) {
+                                state.closeSourceDrawer()
+                                state.selectNode(node.id, multiSelect = false)
                                 state.editingNodeId = node.id
                             }
                         },
+                        onSecondaryClick = onSecondaryClick?.let { openMenu ->
+                            { localPos ->
+                                onInteract?.invoke()
+                                if (node.id !in state.selectedNodeIds) {
+                                    state.selectNode(node.id, multiSelect = false)
+                                }
+                                val currentScreenPos = state.viewport.canvasToScreen(CanvasPoint(node.x, node.y))
+                                openMenu(currentScreenPos + localPos.toCanvasPoint())
+                            }
+                        },
                         onDragStart = { localPointerPosition ->
-                            when (state.activeTool) {
+                            onInteract?.invoke()
+                            when (state.effectiveTool) {
                                 CanvasTool.Select -> {
                                     if (node.id !in state.selectedNodeIds) {
                                         state.selectNode(node.id, multiSelect = false)
                                     }
                                     state.beginNodeTransform()
                                 }
-                                CanvasTool.Connect -> state.beginConnection(
-                                    sourceNodeId = node.id,
-                                    sourcePort = EdgePort.Auto,
-                                    pointerScreenPosition = screenPos + localPointerPosition.toCanvasPoint()
-                                )
+                                CanvasTool.Connect -> {
+                                    val currentScreenPos = state.viewport.canvasToScreen(CanvasPoint(node.x, node.y))
+                                    state.beginConnection(
+                                        sourceNodeId = node.id,
+                                        sourcePort = EdgePort.Auto,
+                                        pointerScreenPosition = currentScreenPos + localPointerPosition.toCanvasPoint()
+                                    )
+                                }
                                 CanvasTool.Pan -> Unit
                             }
                         },
                         onDrag = { _, dragAmount ->
-                            when (state.activeTool) {
+                            when (state.effectiveTool) {
                                 CanvasTool.Select -> state.moveSelectedNodes((dragAmount / zoom).toCanvasPoint())
                                 CanvasTool.Connect -> state.moveConnectionPointerBy(dragAmount.toCanvasPoint())
                                 CanvasTool.Pan -> state.panBy(dragAmount.toCanvasPoint())
                             }
                         },
                         onDragEnd = {
-                            when (state.activeTool) {
+                            when (state.effectiveTool) {
                                 CanvasTool.Select -> state.endNodeTransform()
                                 CanvasTool.Connect -> state.finishConnection()
                                 CanvasTool.Pan -> Unit
                             }
                         },
                         onDragCancel = {
-                            when (state.activeTool) {
+                            when (state.effectiveTool) {
                                 CanvasTool.Select -> state.endNodeTransform()
                                 CanvasTool.Connect -> state.cancelConnection()
                                 CanvasTool.Pan -> Unit
@@ -258,6 +291,9 @@ fun CanvasNodeCard(
                 // card showed only its top-left corner — half a title and no body text.
                 .clip(nodeShape)
         ) {
+            val finishEditing: () -> Unit = {
+                onFinishEditing?.invoke() ?: run { state.editingNodeId = null }
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 if (node.shape == NodeShape.Card) {
                     // Header Bar
@@ -267,7 +303,12 @@ fun CanvasNodeCard(
                         accentColor = accentColor,
                         isEditing = isEditing,
                         onToggleEdit = {
-                            state.editingNodeId = if (isEditing) null else node.id
+                            if (isEditing) {
+                                finishEditing()
+                            } else {
+                                state.closeSourceDrawer()
+                                state.editingNodeId = node.id
+                            }
                         },
                         onOpenColorMenu = { showColorMenu = true },
                         onDelete = {
@@ -301,17 +342,22 @@ fun CanvasNodeCard(
                         ),
                     contentAlignment = if (node.shape == NodeShape.Card) Alignment.TopStart else Alignment.Center
                 ) {
+                    val isCentered = node.shape != NodeShape.Card
                     if (!isEditing) {
                         CardPreviewMode(
                             markdown = node.markdown,
-                            theme = theme
+                            theme = theme,
+                            isCentered = isCentered
                         )
                     } else if (editsInPlace) {
                         CardEditMode(
-                            markdown = node.markdown,
+                            node = node,
                             onMarkdownChange = { state.updateNodeMarkdown(node.id, it) },
+                            onFinishEditing = finishEditing,
                             theme = theme,
-                            focusRequester = focusRequester
+                            focusRequester = focusRequester,
+                            isCentered = isCentered,
+                            inlineEditorController = inlineEditorController
                         )
                     }
                 }
@@ -323,6 +369,9 @@ fun CanvasNodeCard(
         // line or two. While editing, the source gets the whole bounding box instead, unclipped,
         // and the shape returns as soon as editing ends.
         if (isEditing && !editsInPlace) {
+            val finishOverlayEditing: () -> Unit = {
+                onFinishEditing?.invoke() ?: run { state.editingNodeId = null }
+            }
             Box(
                 modifier = Modifier
                     .unscaledNodeSize(node, density)
@@ -334,13 +383,17 @@ fun CanvasNodeCard(
                     .background(cardBg, EDITOR_SHAPE)
                     .border(1.5.dp, theme.primary, EDITOR_SHAPE)
                     .testTag(CanvasTestTags.nodeEditor(node.id))
-                    .padding(BASE_CONTENT_PADDING)
+                    .padding(BASE_CONTENT_PADDING),
+                contentAlignment = Alignment.Center
             ) {
                 CardEditMode(
-                    markdown = node.markdown,
+                    node = node,
                     onMarkdownChange = { state.updateNodeMarkdown(node.id, it) },
+                    onFinishEditing = finishOverlayEditing,
                     theme = theme,
-                    focusRequester = focusRequester
+                    focusRequester = focusRequester,
+                    isCentered = true,
+                    inlineEditorController = inlineEditorController
                 )
             }
         }
@@ -443,8 +496,15 @@ private fun CardHeader(
     onDelete: () -> Unit
 ) {
     val title = remember(node.markdown) {
-        val firstLine = node.markdown.lines().firstOrNull { it.isNotBlank() } ?: "Card"
-        firstLine.removePrefix("#").removePrefix("#").removePrefix("#").trim().take(24)
+        val firstLine = node.markdown.lines().firstOrNull { it.isNotBlank() }
+        val cleaned = firstLine
+            ?.trimStart('#', '-', '*', '+', '>', ' ')
+            ?.replace("**", "")
+            ?.replace("__", "")
+            ?.replace("`", "")
+            ?.trim()
+            .orEmpty()
+        if (cleaned.isBlank()) "Untitled" else cleaned.take(28)
     }
 
     Row(
@@ -509,25 +569,95 @@ private fun CardHeader(
 
 @Composable
 private fun CardEditMode(
-    markdown: String,
+    node: CanvasNode,
     onMarkdownChange: (String) -> Unit,
+    onFinishEditing: () -> Unit,
     theme: PresentationTheme,
-    focusRequester: FocusRequester
+    focusRequester: FocusRequester,
+    isCentered: Boolean,
+    inlineEditorController: CanvasInlineEditorController?
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    var textValue by remember(node.id) {
+        mutableStateOf(TextFieldValue(node.markdown, TextRange(node.markdown.length)))
+    }
+
+    // Keep local selection synced when external state (e.g. undo/redo) changes the node text.
+    LaunchedEffect(node.id, node.markdown) {
+        if (textValue.text != node.markdown) {
+            val clamped = textValue.selection.end.coerceIn(0, node.markdown.length)
+            textValue = TextFieldValue(node.markdown, TextRange(clamped))
+        }
+    }
+
+    fun applyValue(updated: TextFieldValue) {
+        textValue = updated
+        if (updated.text != node.markdown) {
+            onMarkdownChange(updated.text)
+        }
+    }
+
+    DisposableEffect(inlineEditorController, node.id) {
+        inlineEditorController?.attach(node.id) { action ->
+            applyValue(applyCanvasFormatting(textValue, action))
+            runCatching { focusRequester.requestFocus() }
+        }
+        onDispose {
+            inlineEditorController?.detach(node.id)
+        }
+    }
+
+    val visualTransformation = remember(theme, textValue.selection.end) {
+        CanvasMarkdownVisualTransformation(
+            theme = theme,
+            cursorIndex = textValue.selection.end,
+            isVisualMode = true
+        )
+    }
+
+    val placeholder = if (isCentered) "Type label..." else "Type a note, heading, or list..."
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = if (isCentered) Alignment.Center else Alignment.TopStart
+    ) {
+        if (textValue.text.isEmpty()) {
+            Text(
+                text = placeholder,
+                style = TextStyle(
+                    color = theme.textMuted.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                    textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         BasicTextField(
-            value = markdown,
-            onValueChange = onMarkdownChange,
+            value = textValue,
+            onValueChange = { next ->
+                applyValue(applySmartListContinuation(textValue, next))
+            },
             modifier = Modifier
-                .fillMaxSize()
-                .focusRequester(focusRequester),
+                .fillMaxWidth()
+                .then(if (isCentered) Modifier.wrapContentHeight() else Modifier.fillMaxHeight())
+                .focusRequester(focusRequester)
+                .testTag(CanvasTestTags.nodeInlineInput(node.id))
+                .onPreviewKeyEvent { event ->
+                    handleInlineFormattingKey(
+                        event = event,
+                        currentValue = { textValue },
+                        onApply = ::applyValue,
+                        onFinishEditing = onFinishEditing
+                    )
+                },
             textStyle = TextStyle(
                 color = theme.textPrimary,
                 fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 16.sp
+                fontFamily = FontFamily.SansSerif,
+                lineHeight = 17.sp,
+                textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
             ),
-            cursorBrush = SolidColor(theme.primary)
+            cursorBrush = SolidColor(theme.primary),
+            visualTransformation = visualTransformation
         )
     }
 }
@@ -543,7 +673,8 @@ private fun CardEditMode(
 @Composable
 private fun CardPreviewMode(
     markdown: String,
-    theme: PresentationTheme
+    theme: PresentationTheme,
+    isCentered: Boolean = false
 ) {
     val slides = remember(markdown) {
         MarkdownSlideParser.parse(markdown)
@@ -551,11 +682,18 @@ private fun CardPreviewMode(
 
     if (markdown.isBlank()) {
         Text(
-            text = "Double-click to write Markdown...",
-            style = TextStyle(color = theme.textMuted, fontSize = 12.sp)
+            text = if (isCentered) "Double-click to type" else "Double-click to write...",
+            style = TextStyle(
+                color = theme.textMuted.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+                textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
+            ),
+            modifier = Modifier.fillMaxWidth()
         )
         return
     }
+
+    val textAlign = if (isCentered) TextAlign.Center else TextAlign.Start
 
     FitToCanvas(
         modifier = Modifier.fillMaxSize(),
@@ -563,32 +701,37 @@ private fun CardPreviewMode(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             slides.forEach { slide ->
                 if (slide.title.isNotBlank()) {
                     Text(
-                        text = slide.title,
+                        text = inlineMarkdown(slide.title, theme),
                         style = TextStyle(
                             color = theme.textPrimary,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                            fontWeight = FontWeight.Bold,
+                            textAlign = textAlign
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (!slide.subtitle.isNullOrBlank()) {
                     Text(
-                        text = slide.subtitle!!,
+                        text = inlineMarkdown(slide.subtitle!!, theme),
                         style = TextStyle(
                             color = theme.textSecondary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                            fontWeight = FontWeight.Medium,
+                            textAlign = textAlign
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 slide.elements.forEach { elem ->
-                    RenderSlideElement(elem = elem, theme = theme)
+                    RenderSlideElement(elem = elem, theme = theme, textAlign = textAlign)
                 }
             }
         }
@@ -596,7 +739,11 @@ private fun CardPreviewMode(
 }
 
 @Composable
-private fun RenderSlideElement(elem: SlideElement, theme: PresentationTheme) {
+private fun RenderSlideElement(
+    elem: SlideElement,
+    theme: PresentationTheme,
+    textAlign: TextAlign = TextAlign.Start
+) {
     when (elem) {
         is SlideElement.Text -> {
             Text(
@@ -604,8 +751,10 @@ private fun RenderSlideElement(elem: SlideElement, theme: PresentationTheme) {
                 style = TextStyle(
                     color = theme.textPrimary,
                     fontSize = 12.sp,
-                    lineHeight = 16.sp
-                )
+                    lineHeight = 17.sp,
+                    textAlign = textAlign
+                ),
+                modifier = Modifier.fillMaxWidth()
             )
         }
         is SlideElement.BulletList -> {
