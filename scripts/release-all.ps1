@@ -158,14 +158,20 @@ if ($SkipLinux) {
 
 Write-Host "`n[3/4] Writing combined SHA-256 checksums..." -ForegroundColor Yellow
 $combinedChecksumPath = Join-Path $releaseRoot 'checksums-sha256.txt'
-$checksumLines = Get-ChildItem -LiteralPath $releaseRoot -Recurse -File |
-    Where-Object FullName -ne $combinedChecksumPath |
-    Sort-Object FullName |
-    ForEach-Object {
-        $relativePath = (Get-RelativePath -BasePath $releaseRoot -TargetPath $_.FullName).Replace('\', '/')
-        $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$hash  $relativePath"
+$platformDirs = @($windowsDir, $linuxDir) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+$platformFiles = @(
+    foreach ($dir in $platformDirs) {
+        Get-ChildItem -LiteralPath $dir -Recurse -File
     }
+) | Sort-Object FullName
+if ($platformFiles.Count -eq 0) {
+    throw "No desktop release artifacts were found under '$windowsDir' or '$linuxDir'."
+}
+$checksumLines = $platformFiles | ForEach-Object {
+    $relativePath = (Get-RelativePath -BasePath $releaseRoot -TargetPath $_.FullName).Replace('\', '/')
+    $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $relativePath"
+}
 $checksumLines | Set-Content -LiteralPath $combinedChecksumPath -Encoding utf8
 Write-Host "  -> $combinedChecksumPath" -ForegroundColor Green
 
@@ -174,7 +180,7 @@ if ($PublishGitHub) {
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
         throw "GitHub CLI 'gh' is required for -PublishGitHub. Install it and run 'gh auth login'."
     }
-    $releaseFiles = Get-ChildItem -LiteralPath $releaseRoot -Recurse -File | Select-Object -ExpandProperty FullName
+    $releaseFiles = @($platformFiles | Select-Object -ExpandProperty FullName) + @($combinedChecksumPath)
     $ghArgs = @('release', 'create', "v$Version") + $releaseFiles + @(
         '--title', "Skaldoria Suite v$Version",
         '--notes-file', (New-ReleaseNotesFile -ProjectRoot $ProjectRoot -Version $Version)
