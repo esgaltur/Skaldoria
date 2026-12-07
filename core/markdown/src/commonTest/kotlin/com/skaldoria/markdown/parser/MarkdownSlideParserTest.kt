@@ -230,6 +230,48 @@ class MarkdownSlideParserTest {
     }
 
     @Test
+    fun testDiagramFenceSynonymsNormalizeImpliedHeaders() {
+        val markdown = """
+            ## State
+            ```state
+            [*] --> Idle
+            ```
+            ---
+            ## Class Explicit Header
+            ```class
+            classDiagram
+                A <|-- B
+            ```
+            ---
+            ## ER
+            ```er
+            USER ||--o{ ORDER : places
+            ```
+            ---
+            ## Gantt
+            ```gantt
+            section Build
+            Compile :done, c1, 2026-04-01, 2d
+            ```
+        """.trimIndent()
+
+        val slides = MarkdownSlideParser.parse(markdown)
+        assertEquals(4, slides.size)
+
+        val stateElem = slides[0].elements.filterIsInstance<SlideElement.MermaidDiagram>().single()
+        assertTrue(stateElem.code.startsWith("stateDiagram-v2\n"))
+
+        val classElem = slides[1].elements.filterIsInstance<SlideElement.MermaidDiagram>().single()
+        assertEquals(1, classElem.code.lines().count { it.trim() == "classDiagram" })
+
+        val erElem = slides[2].elements.filterIsInstance<SlideElement.MermaidDiagram>().single()
+        assertTrue(erElem.code.startsWith("erDiagram\n"))
+
+        val ganttElem = slides[3].elements.filterIsInstance<SlideElement.MermaidDiagram>().single()
+        assertTrue(ganttElem.code.startsWith("gantt\n"))
+    }
+
+    @Test
     fun testMathFormulaSlide() {
         val markdown = """
             ## Quantum State Equation

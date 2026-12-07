@@ -12,11 +12,12 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.sp
+import com.skaldoria.core.diagram.EdgeMarker
 import com.skaldoria.core.theme.DesignTokens
 import com.skaldoria.theme.PresentationTheme
 
 /**
- * Shared primitives for diagram rendering: arrowheads, edge paths, and label boxes.
+ * Shared primitives for diagram rendering: arrowheads, UML/ER markers, edge paths, and label boxes.
  *
  * This centralizes the divergent implementations that previously existed in
  * FlowchartGraphView and SequenceDiagramView, ensuring consistent arrow style,
@@ -50,6 +51,112 @@ fun DrawScope.drawArrowHead(
         close()
     }
     drawPath(path, color)
+}
+
+/**
+ * Draws a UML or ER endpoint marker anchored at [anchor] (touching a node border).
+ *
+ * @param anchor point where the edge meets the node border
+ * @param inwardDir +1f or -1f along the flow axis pointing **away from the node** into the edge
+ * @param isHorizontal true when the edge meets a vertical border (left/right)
+ * @param marker the semantic marker to draw
+ * @param color stroke/fill color for the marker
+ * @param surfaceColor background color used to mask the line behind hollow markers
+ */
+fun DrawScope.drawEdgeMarker(
+    anchor: Offset,
+    inwardDir: Float,
+    isHorizontal: Boolean,
+    marker: EdgeMarker,
+    color: Color,
+    surfaceColor: Color
+) {
+    fun pt(along: Float, cross: Float): Offset =
+        if (isHorizontal) Offset(anchor.x + inwardDir * along, anchor.y + cross)
+        else Offset(anchor.x + cross, anchor.y + inwardDir * along)
+
+    val stroke = Stroke(width = 2f, cap = StrokeCap.Round)
+
+    when (marker) {
+        EdgeMarker.NONE -> Unit
+
+        EdgeMarker.ARROW ->
+            // Arrow points INTO the node (opposite of inwardDir).
+            drawArrowHead(anchor, -inwardDir, isHorizontal, color)
+
+        EdgeMarker.OPEN_ARROW -> {
+            val length = 10f
+            val spread = 6f
+            val wing1 = pt(length, -spread)
+            val wing2 = pt(length, spread)
+            drawLine(color, wing1, anchor, strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(color, wing2, anchor, strokeWidth = 2f, cap = StrokeCap.Round)
+        }
+
+        EdgeMarker.HOLLOW_TRIANGLE -> {
+            val length = 12f
+            val spread = 7f
+            val path = Path().apply {
+                moveTo(anchor.x, anchor.y)
+                val p1 = pt(length, -spread)
+                val p2 = pt(length, spread)
+                lineTo(p1.x, p1.y)
+                lineTo(p2.x, p2.y)
+                close()
+            }
+            drawPath(path, surfaceColor)
+            drawPath(path, color, style = stroke)
+        }
+
+        EdgeMarker.FILLED_DIAMOND, EdgeMarker.HOLLOW_DIAMOND -> {
+            val halfLen = 7f
+            val halfSpread = 5.5f
+            val path = Path().apply {
+                moveTo(anchor.x, anchor.y)
+                val p1 = pt(halfLen, -halfSpread)
+                val tip = pt(halfLen * 2f, 0f)
+                val p2 = pt(halfLen, halfSpread)
+                lineTo(p1.x, p1.y)
+                lineTo(tip.x, tip.y)
+                lineTo(p2.x, p2.y)
+                close()
+            }
+            if (marker == EdgeMarker.FILLED_DIAMOND) {
+                drawPath(path, color)
+            } else {
+                drawPath(path, surfaceColor)
+                drawPath(path, color, style = stroke)
+            }
+        }
+
+        EdgeMarker.ER_EXACTLY_ONE -> {
+            drawLine(color, pt(5f, -6f), pt(5f, 6f), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(color, pt(10f, -6f), pt(10f, 6f), strokeWidth = 2f, cap = StrokeCap.Round)
+        }
+
+        EdgeMarker.ER_ZERO_OR_ONE -> {
+            drawLine(color, pt(5f, -6f), pt(5f, 6f), strokeWidth = 2f, cap = StrokeCap.Round)
+            val c = pt(13f, 0f)
+            drawCircle(surfaceColor, radius = 4f, center = c)
+            drawCircle(color, radius = 4f, center = c, style = stroke)
+        }
+
+        EdgeMarker.ER_ONE_OR_MORE -> {
+            val forkBase = pt(10f, 0f)
+            drawLine(color, forkBase, pt(0f, -7f), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(color, forkBase, pt(0f, 7f), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(color, pt(11f, -6f), pt(11f, 6f), strokeWidth = 2f, cap = StrokeCap.Round)
+        }
+
+        EdgeMarker.ER_ZERO_OR_MORE -> {
+            val forkBase = pt(10f, 0f)
+            drawLine(color, forkBase, pt(0f, -7f), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(color, forkBase, pt(0f, 7f), strokeWidth = 2f, cap = StrokeCap.Round)
+            val c = pt(15f, 0f)
+            drawCircle(surfaceColor, radius = 4f, center = c)
+            drawCircle(color, radius = 4f, center = c, style = stroke)
+        }
+    }
 }
 
 /**

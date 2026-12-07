@@ -6,12 +6,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * DIA-01 and DIA-03 — the state and ER grammars.
+ * DIA-01 and DIA-03 — the state and ER grammars and visual-notation adapters.
  *
- * These are parsers only; nothing renders them yet, so the diagrams still fall back to showing
- * source on a slide. The parse is the half that is pure and testable, and it is where the
- * meaning-changing mistakes live: `[*]` is not a state, and `||--o{` is four facts in six
- * characters.
+ * The parse and adapter halves are pure and testable, and they are where the meaning-changing
+ * mistakes live: `[*]` is a start/end pseudo-state rather than a named state, and `||--o{`
+ * carries crow's-foot cardinality at both ends plus identifying vs. non-identifying line style.
  */
 class StateAndErDiagramParserTest {
 
@@ -207,5 +206,63 @@ class StateAndErDiagramParserTest {
     @Test
     fun `an empty ER diagram is empty`() {
         assertTrue(ErDiagramParser.parse("erDiagram").isEmpty)
+    }
+
+    // ---------------- Adapter visual notation ----------------
+
+    @Test
+    fun `state adapter emits start dot, end bullseye, choice diamond, and fork bar`() {
+        val parsed = StateDiagramParser.parse(
+            """
+            stateDiagram-v2
+                [*] --> Idle
+                state Check <<choice>>
+                state Split <<fork>>
+                Idle --> Check : trigger
+                Check --> Split : ok
+                Split --> [*]
+            """.trimIndent()
+        ).toFlowchart()
+
+        assertEquals("state", parsed.type)
+        assertTrue(parsed.nodes.any { it.shape == NodeShape.STATE_START })
+        assertTrue(parsed.nodes.any { it.shape == NodeShape.STATE_END })
+        assertEquals(NodeShape.DIAMOND, parsed.nodes.single { it.id == "Check" }.shape)
+        assertEquals(NodeShape.STATE_BAR, parsed.nodes.single { it.id == "Split" }.shape)
+        assertEquals(NodeShape.ROUNDED_RECT, parsed.nodes.single { it.id == "Idle" }.shape)
+    }
+
+    @Test
+    fun `ER adapter emits table compartments with key badges and crow's-foot markers on both ends`() {
+        val parsed = ErDiagramParser.parse(
+            """
+            erDiagram
+                ACCOUNT ||--o{ PROJECT : owns
+                PROJECT }|..|o TAG : labels
+                ACCOUNT {
+                    uuid id PK
+                    string email UK
+                }
+            """.trimIndent()
+        ).toFlowchart()
+
+        assertEquals("er", parsed.type)
+        val accountNode = parsed.nodes.single { it.id == "ACCOUNT" }
+        assertEquals(NodeShape.ER_ENTITY, accountNode.shape)
+        val table = accountNode.compartments as NodeCompartments.ErTable
+        assertEquals("ACCOUNT", table.name)
+        assertEquals(2, table.attributes.size)
+        assertEquals(listOf("PK"), table.attributes[0].keys)
+        assertEquals(listOf("UK"), table.attributes[1].keys)
+
+        val owns = parsed.edges.single { it.fromId == "ACCOUNT" && it.toId == "PROJECT" }
+        assertEquals(EdgeMarker.ER_EXACTLY_ONE, owns.startMarker)
+        assertEquals(EdgeMarker.ER_ZERO_OR_MORE, owns.endMarker)
+        assertTrue(!owns.isDashed)
+
+        val labels = parsed.edges.single { it.fromId == "PROJECT" && it.toId == "TAG" }
+        assertEquals(EdgeMarker.ER_ONE_OR_MORE, labels.startMarker)
+        assertEquals(EdgeMarker.ER_ZERO_OR_ONE, labels.endMarker)
+        assertTrue(labels.isDashed)
     }
 }

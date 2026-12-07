@@ -132,6 +132,103 @@ class SlideRenderingTest {
     }
 
     @Test
+    fun `mermaid state diagram draws start, transitions, choice, and end`() {
+        val (contentPixels, layout) = renderAndCountContentPixels(
+            """
+            ## Deployment Lifecycle
+
+            ```mermaid
+            stateDiagram-v2
+                [*] --> Building
+                Building --> Verify : artifact ready
+                state Verify <<choice>>
+                Verify --> Live : tests pass
+                Verify --> Failed : regression
+                Live --> [*]
+                Failed --> [*]
+            ```
+            """.trimIndent(),
+            dumpAs = "state"
+        )
+
+        assertEquals(SlideLayoutType.DIAGRAM, layout)
+        assertTrue(
+            contentPixels > 15_000,
+            "state diagram drew only $contentPixels content pixels — states/transitions missing"
+        )
+    }
+
+    @Test
+    fun `mermaid class diagram draws three-compartment class boxes and UML connectors`() {
+        val (contentPixels, layout) = renderAndCountContentPixels(
+            """
+            ## Rendering Architecture
+
+            ```mermaid
+            classDiagram
+                class SlideRenderer {
+                    <<interface>>
+                    +render(slide: Slide)
+                }
+                class NativeCanvasRenderer {
+                    -PresentationTheme theme
+                    +render(slide: Slide)
+                }
+                class DeckSession {
+                    +Int currentIndex
+                    +advance()
+                }
+                SlideRenderer <|.. NativeCanvasRenderer : implements
+                DeckSession "1" *-- "1" SlideRenderer : owns
+            ```
+            """.trimIndent(),
+            dumpAs = "class"
+        )
+
+        assertEquals(SlideLayoutType.DIAGRAM, layout)
+        assertTrue(
+            contentPixels > 15_000,
+            "class diagram drew only $contentPixels content pixels — class boxes/UML connectors missing"
+        )
+    }
+
+    @Test
+    fun `mermaid ER diagram draws entity tables, key badges, and crow's-foot connectors`() {
+        val (contentPixels, layout) = renderAndCountContentPixels(
+            """
+            ## Workspace Schema
+
+            ```mermaid
+            erDiagram
+                ACCOUNT ||--o{ PROJECT : owns
+                PROJECT ||--|{ DECK : contains
+                ACCOUNT {
+                    uuid id PK
+                    string email UK
+                }
+                PROJECT {
+                    uuid id PK
+                    uuid account_id FK
+                    string title
+                }
+                DECK {
+                    uuid id PK
+                    uuid project_id FK
+                    int slide_count
+                }
+            ```
+            """.trimIndent(),
+            dumpAs = "er"
+        )
+
+        assertEquals(SlideLayoutType.DIAGRAM, layout)
+        assertTrue(
+            contentPixels > 15_000,
+            "ER diagram drew only $contentPixels content pixels — entity tables/crow's feet missing"
+        )
+    }
+
+    @Test
     fun `bullet slide draws its bullets`() {
         val (contentPixels, layout) = renderAndCountContentPixels(
             """

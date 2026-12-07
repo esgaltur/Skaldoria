@@ -43,7 +43,9 @@ data class FlowchartScene(
         val label: String?,
         val isDashed: Boolean,
         val path: Path,
-        val labelBox: LabelBox?
+        val labelBox: LabelBox?,
+        val startMarker: EdgeMarker = EdgeMarker.NONE,
+        val endMarker: EdgeMarker = EdgeMarker.ARROW
     ) {
         data class Path(val startPoint: Offset, val endPoint: Offset, val isHorizontal: Boolean)
         data class LabelBox(val center: Offset, val width: Float, val height: Float)
@@ -310,7 +312,16 @@ data class FlowchartScene(
                 val path = computeEdgePath(from, to, isForward, horizontal)
                 val labelBox = computeLabelBox(edge, path, horizontal, labelWidths, placedLabels)
 
-                EdgePlacement(edge.fromId, edge.toId, edge.label, edge.isDashed, path, labelBox)
+                EdgePlacement(
+                    fromId = edge.fromId,
+                    toId = edge.toId,
+                    label = edge.label,
+                    isDashed = edge.isDashed,
+                    path = path,
+                    labelBox = labelBox,
+                    startMarker = edge.startMarker,
+                    endMarker = edge.endMarker
+                )
             }
         }
 

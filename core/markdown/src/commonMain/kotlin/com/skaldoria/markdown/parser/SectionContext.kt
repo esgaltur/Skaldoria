@@ -241,7 +241,7 @@ internal class SectionContext {
             when (language) {
                 // A fenced diagram or formula is that element, not a code listing.
                 in DIAGRAM_LANGUAGES -> SlideElement.MermaidDiagram(
-                    code = code,
+                    code = normalizeDiagramSource(language, code),
                     diagramType = language.ifBlank { "flowchart" }
                 )
                 in MATH_LANGUAGES -> SlideElement.MathFormula(formula = code, isBlock = true)
@@ -257,11 +257,38 @@ internal class SectionContext {
         openFence = null
     }
 
+    private fun normalizeDiagramSource(language: String, code: String): String {
+        val impliedHeader = IMPLIED_HEADERS[language] ?: return code
+        val firstLine = code.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotBlank() && !it.startsWith("%%") }
+            ?.lowercase()
+            ?: return "$impliedHeader\n$code"
+        val hasExplicitHeader = MERMAID_HEADER_KEYWORDS.any { keyword ->
+            firstLine == keyword || firstLine.startsWith("$keyword ") || firstLine.startsWith("$keyword-")
+        }
+        return if (hasExplicitHeader) code else "$impliedHeader\n$code"
+    }
+
     private fun splitCells(raw: String): List<String> =
         raw.trim().removeSurrounding("|", "|").split("|").map { it.trim() }
 
     private companion object {
-        val DIAGRAM_LANGUAGES = setOf("mermaid", "diagram", "flowchart", "sequence", "graph")
+        val DIAGRAM_LANGUAGES = setOf(
+            "mermaid", "diagram", "flowchart", "sequence", "graph",
+            "gantt", "state", "class", "er"
+        )
+        val IMPLIED_HEADERS = mapOf(
+            "gantt" to "gantt",
+            "state" to "stateDiagram-v2",
+            "class" to "classDiagram",
+            "er" to "erDiagram",
+            "sequence" to "sequenceDiagram"
+        )
+        val MERMAID_HEADER_KEYWORDS = listOf(
+            "sequencediagram", "statediagram-v2", "statediagram",
+            "classdiagram", "erdiagram", "gantt", "flowchart", "graph"
+        )
         val MATH_LANGUAGES = setOf("math", "latex", "katex", "tex", "equation")
     }
 }

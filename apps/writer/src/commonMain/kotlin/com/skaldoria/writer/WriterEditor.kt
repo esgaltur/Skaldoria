@@ -317,13 +317,9 @@ fun PreviewPanel(document: Document, theme: SkaldoriaTheme) {
 
 @Composable
 private fun PreviewCodeBlock(block: CodeBlock, theme: SkaldoriaTheme, presentationTheme: PresentationTheme) {
-    val language = block.language.lowercase()
+    val language = block.language.lowercase().trim()
     if (language in DIAGRAM_LANGUAGES) {
-        val diagramSource = when (language) {
-            "gantt" -> "gantt\n${block.code}"
-            "class" -> "classDiagram\n${block.code}"
-            else -> block.code
-        }
+        val diagramSource = normalizeWriterDiagramSource(language, block.code)
         Box(
             Modifier.fillMaxWidth().height(360.dp).padding(vertical = 12.dp)
                 .clip(RoundedCornerShape(8.dp)).background(theme.surface)
@@ -418,5 +414,32 @@ private fun flattenInline(nodes: List<InlineNode>): String = nodes.joinToString(
     }
 }
 
+private fun normalizeWriterDiagramSource(language: String, code: String): String {
+    val impliedHeader = WRITER_IMPLIED_HEADERS[language] ?: return code
+    val firstLine = code.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotBlank() && !it.startsWith("%%") }
+        ?.lowercase()
+        ?: return "$impliedHeader\n$code"
+    val hasExplicitHeader = WRITER_HEADER_KEYWORDS.any { keyword ->
+        firstLine == keyword || firstLine.startsWith("$keyword ") || firstLine.startsWith("$keyword-")
+    }
+    return if (hasExplicitHeader) code else "$impliedHeader\n$code"
+}
+
 private const val PARSE_DEBOUNCE_MILLIS = 250L
-private val DIAGRAM_LANGUAGES = setOf("mermaid", "gantt", "class")
+private val DIAGRAM_LANGUAGES = setOf(
+    "mermaid", "diagram", "flowchart", "sequence", "graph",
+    "gantt", "class", "state", "er"
+)
+private val WRITER_IMPLIED_HEADERS = mapOf(
+    "gantt" to "gantt",
+    "class" to "classDiagram",
+    "state" to "stateDiagram-v2",
+    "er" to "erDiagram",
+    "sequence" to "sequenceDiagram"
+)
+private val WRITER_HEADER_KEYWORDS = listOf(
+    "sequencediagram", "statediagram-v2", "statediagram",
+    "classdiagram", "erdiagram", "gantt", "flowchart", "graph"
+)

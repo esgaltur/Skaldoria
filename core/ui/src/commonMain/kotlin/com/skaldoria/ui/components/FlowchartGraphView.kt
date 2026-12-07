@@ -237,7 +237,7 @@ private fun DrawScope.drawEdgePath(
 }
 
 /**
- * Draws the arrowhead at the end of an edge.
+ * Draws the start and end semantic markers (arrowheads, UML triangles/diamonds, ER crow's feet).
  */
 private fun DrawScope.drawEdgeArrowHead(
     edge: FlowchartScene.EdgePlacement,
@@ -249,7 +249,24 @@ private fun DrawScope.drawEdgeArrowHead(
     } else {
         edge.path.endPoint.y >= edge.path.startPoint.y
     }
-    drawArrowHead(edge.path.endPoint, if (isForward) 1f else -1f, edge.path.isHorizontal, stroke)
+    val startInward = if (isForward) 1f else -1f
+    val endInward = -startInward
+    drawEdgeMarker(
+        anchor = edge.path.startPoint,
+        inwardDir = startInward,
+        isHorizontal = edge.path.isHorizontal,
+        marker = edge.startMarker,
+        color = stroke,
+        surfaceColor = theme.surface
+    )
+    drawEdgeMarker(
+        anchor = edge.path.endPoint,
+        inwardDir = endInward,
+        isHorizontal = edge.path.isHorizontal,
+        marker = edge.endMarker,
+        color = stroke,
+        surfaceColor = theme.surface
+    )
 }
 
 /**

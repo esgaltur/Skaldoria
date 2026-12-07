@@ -285,4 +285,56 @@ class ClassAndGanttParserTest {
         assertTrue(GanttChartParser.parse("gantt").isEmpty)
         assertTrue(GanttChartParser.parse("").isEmpty)
     }
+
+    // ---------------- Class adapter visual notation ----------------
+
+    @Test
+    fun `class adapter emits three-compartment class boxes and UML edge markers`() {
+        val parsed = ClassDiagramParser.parse(
+            """
+            classDiagram
+                class Renderer {
+                    <<interface>>
+                    +render()
+                }
+                class CanvasRenderer {
+                    -theme: Theme
+                    +render()
+                }
+                class Deck {
+                    +slides: List
+                }
+                Renderer <|.. CanvasRenderer : implements
+                Deck *-- Renderer : owns
+                Deck o-- CanvasRenderer : tracks
+                CanvasRenderer ..> Deck : reads
+            """.trimIndent()
+        ).toFlowchart()
+
+        assertEquals("class", parsed.type)
+        val rendererNode = parsed.nodes.single { it.id == "Renderer" }
+        assertEquals(NodeShape.CLASS_BOX, rendererNode.shape)
+        val box = rendererNode.compartments as NodeCompartments.ClassBox
+        assertEquals("interface", box.stereotype)
+        assertEquals("Renderer", box.name)
+        assertEquals(listOf("+render()"), box.methods)
+
+        val implEdge = parsed.edges.single { it.label == "implements" }
+        assertTrue(implEdge.isDashed)
+        assertEquals(EdgeMarker.NONE, implEdge.startMarker)
+        assertEquals(EdgeMarker.HOLLOW_TRIANGLE, implEdge.endMarker)
+
+        val compEdge = parsed.edges.single { it.label == "owns" }
+        assertTrue(!compEdge.isDashed)
+        assertEquals(EdgeMarker.FILLED_DIAMOND, compEdge.startMarker)
+        assertEquals(EdgeMarker.NONE, compEdge.endMarker)
+
+        val aggEdge = parsed.edges.single { it.label == "tracks" }
+        assertEquals(EdgeMarker.HOLLOW_DIAMOND, aggEdge.startMarker)
+        assertEquals(EdgeMarker.NONE, aggEdge.endMarker)
+
+        val depEdge = parsed.edges.single { it.label == "reads" }
+        assertTrue(depEdge.isDashed)
+        assertEquals(EdgeMarker.OPEN_ARROW, depEdge.endMarker)
+    }
 }

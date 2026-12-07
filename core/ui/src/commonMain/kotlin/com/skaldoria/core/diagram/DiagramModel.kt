@@ -31,34 +31,88 @@ data class DiagramNode(
      * detail: a state diagram's `[*]` becomes a synthetic node whose id leaked onto the slide
      * as `[start]0` until this existed.
      */
-    val showId: Boolean = true
+    val showId: Boolean = true,
+    /** Structured compartments for UML class boxes and ER entity tables. */
+    val compartments: NodeCompartments? = null
 )
 
 /**
- * Node shapes the parser can actually produce.
+ * Structured compartments carried by UML class boxes and ER entity tables.
  *
- * DED-4 removed shapes that no code path could emit rather than leave dead branches implying
- * support that did not exist. `DATABASE` is back because MMD-9 added `[(cylinder)]` parsing —
- * the rule being that a shape exists here only when the parser can actually produce it.
+ * [DiagramNode.label] remains populated for search, accessibility, and tests, while the renderer
+ * uses these compartments to draw ruled UML sections and ER key badges.
+ */
+sealed interface NodeCompartments {
+    data class ClassBox(
+        val stereotype: String?,
+        val name: String,
+        val attributes: List<String>,
+        val methods: List<String>
+    ) : NodeCompartments
+
+    data class ErTable(
+        val name: String,
+        val attributes: List<ErRow>
+    ) : NodeCompartments {
+        data class ErRow(
+            val type: String,
+            val name: String,
+            val keys: List<String>
+        )
+    }
+}
+
+/**
+ * Node shapes the parsers and adapters actively emit.
  */
 enum class NodeShape {
     ROUNDED_RECT,
     CIRCLE,
     DIAMOND,
-    /** `A[(Label)]` — a datastore. Reinstated once the parser could actually emit it. */
-    DATABASE
+    /** `A[(Label)]` — a datastore. */
+    DATABASE,
+    /** State diagram `[*]` initial solid circle. */
+    STATE_START,
+    /** State diagram `[*]` terminal bullseye. */
+    STATE_END,
+    /** State diagram `<<fork>>` / `<<join>>` synchronization bar. */
+    STATE_BAR,
+    /** UML 3-compartment class box. */
+    CLASS_BOX,
+    /** ER database entity table card. */
+    ER_ENTITY
 }
 
-// DED-10: `isBiDirectional` was declared here and never set by the parser nor read by any
-// renderer — a flag describing support that does not exist. Removed under the rule stated for
-// `NodeShape` directly above: a property exists here only when the parser can actually produce
-// it. Mermaid's `<-->` is not parsed today; if it ever is, the flag comes back with the code
-// that emits and draws it.
+/** Endpoint markers drawn at either end of a [DiagramEdge]. */
+enum class EdgeMarker {
+    NONE,
+    /** Filled triangle arrowhead (`-->`, `-.->`). */
+    ARROW,
+    /** Open V-arrowhead for UML dependency (`..>`). */
+    OPEN_ARROW,
+    /** Hollow triangle for UML inheritance (`<|--`) and realization (`<|..`). */
+    HOLLOW_TRIANGLE,
+    /** Filled diamond for UML composition (`*--`). */
+    FILLED_DIAMOND,
+    /** Hollow diamond for UML aggregation (`o--`). */
+    HOLLOW_DIAMOND,
+    /** ER `||` — exactly one (double perpendicular bars). */
+    ER_EXACTLY_ONE,
+    /** ER `o|` / `|o` — zero or one (circle + bar). */
+    ER_ZERO_OR_ONE,
+    /** ER `}|` / `|{` — one or more (bar + crow's foot). */
+    ER_ONE_OR_MORE,
+    /** ER `}o` / `o{` — zero or more (circle + crow's foot). */
+    ER_ZERO_OR_MORE
+}
+
 data class DiagramEdge(
     val fromId: String,
     val toId: String,
     val label: String? = null,
-    val isDashed: Boolean = false
+    val isDashed: Boolean = false,
+    val startMarker: EdgeMarker = EdgeMarker.NONE,
+    val endMarker: EdgeMarker = EdgeMarker.ARROW
 )
 
 /**

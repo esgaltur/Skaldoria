@@ -675,12 +675,76 @@ internal fun NodeCard(
      */
     style: NodeStyle? = null
 ) {
+    val accent = style?.stroke ?: theme.primary
+
+    when (node.shape) {
+        NodeShape.STATE_START -> {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .shadow(6.dp, CircleShape, spotColor = accent.copy(alpha = 0.35f))
+                    .clip(CircleShape)
+                    .background(accent)
+            )
+            return
+        }
+
+        NodeShape.STATE_END -> {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(theme.surface)
+                    .border(2.dp, accent, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+            }
+            return
+        }
+
+        NodeShape.STATE_BAR -> {
+            Box(
+                modifier = Modifier
+                    .width(64.dp)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(accent)
+            )
+            return
+        }
+
+        NodeShape.CLASS_BOX -> {
+            val box = node.compartments as? com.skaldoria.core.diagram.NodeCompartments.ClassBox
+            if (box != null) {
+                ClassBoxNodeCard(box, theme, style)
+                return
+            }
+        }
+
+        NodeShape.ER_ENTITY -> {
+            val table = node.compartments as? com.skaldoria.core.diagram.NodeCompartments.ErTable
+            if (table != null) {
+                ErEntityNodeCard(table, theme, style)
+                return
+            }
+        }
+
+        else -> Unit
+    }
+
     val shape = when (node.shape) {
         NodeShape.ROUNDED_RECT -> RoundedCornerShape(12.dp)
         NodeShape.CIRCLE -> CircleShape
         NodeShape.DIAMOND -> RoundedCornerShape(8.dp)
         // A datastore reads as a cylinder: heavily rounded on the flow axis, flat elsewhere.
         NodeShape.DATABASE -> RoundedCornerShape(topStartPercent = 40, topEndPercent = 40, bottomStartPercent = 40, bottomEndPercent = 40)
+        else -> RoundedCornerShape(12.dp)
     }
 
     Box(
@@ -736,6 +800,192 @@ internal fun NodeCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassBoxNodeCard(
+    box: com.skaldoria.core.diagram.NodeCompartments.ClassBox,
+    theme: PresentationTheme,
+    style: NodeStyle?
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val borderColor = style?.stroke ?: theme.primary.copy(alpha = 0.85f)
+    val dividerColor = borderColor.copy(alpha = 0.35f)
+    val bodyColor = style?.fill ?: theme.surface
+    val headerBg = style?.fill ?: theme.primary.copy(alpha = 0.14f)
+
+    Column(
+        modifier = Modifier
+            .width(IntrinsicSize.Max)
+            .widthIn(min = 150.dp)
+            .shadow(10.dp, shape, spotColor = theme.primary.copy(alpha = 0.2f))
+            .clip(shape)
+            .background(bodyColor)
+            .border(style?.strokeWidthPx?.dp ?: 1.5.dp, borderColor, shape)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(headerBg)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (!box.stereotype.isNullOrBlank()) {
+                Text(
+                    text = "«${box.stereotype}»",
+                    color = theme.primary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = box.name,
+                color = style?.textColor ?: theme.textPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (box.attributes.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                box.attributes.take(NODE_LABEL_MAX_LINES).forEach { attr ->
+                    Text(
+                        text = attr,
+                        color = style?.textColor ?: theme.textSecondary,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (box.methods.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                box.methods.take(NODE_LABEL_MAX_LINES).forEach { method ->
+                    Text(
+                        text = method,
+                        color = style?.textColor ?: theme.textPrimary,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErEntityNodeCard(
+    table: com.skaldoria.core.diagram.NodeCompartments.ErTable,
+    theme: PresentationTheme,
+    style: NodeStyle?
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val borderColor = style?.stroke ?: theme.primary.copy(alpha = 0.85f)
+    val dividerColor = borderColor.copy(alpha = 0.35f)
+    val bodyColor = style?.fill ?: theme.surface
+    val headerBg = style?.fill ?: theme.primary.copy(alpha = 0.16f)
+
+    Column(
+        modifier = Modifier
+            .width(IntrinsicSize.Max)
+            .widthIn(min = 160.dp)
+            .shadow(10.dp, shape, spotColor = theme.primary.copy(alpha = 0.2f))
+            .clip(shape)
+            .background(bodyColor)
+            .border(style?.strokeWidthPx?.dp ?: 1.5.dp, borderColor, shape)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(headerBg)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = table.name,
+                color = style?.textColor ?: theme.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (table.attributes.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                table.attributes.take(NODE_LABEL_MAX_LINES).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = row.type,
+                            color = theme.primary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = row.name,
+                            color = style?.textColor ?: theme.textPrimary,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if ("PK" in row.keys) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        row.keys.forEach { key ->
+                            val badgeColor = when (key.uppercase()) {
+                                "PK" -> theme.warning
+                                "FK" -> theme.accent
+                                else -> theme.primary
+                            }
+                            Text(
+                                text = key,
+                                color = badgeColor,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(badgeColor.copy(alpha = 0.16f))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
