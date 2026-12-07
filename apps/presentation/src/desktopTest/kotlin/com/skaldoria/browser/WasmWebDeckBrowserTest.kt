@@ -72,7 +72,7 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
     private fun serveRequest(exchange: HttpExchange, distDir: File) {
         val rawPath = exchange.requestURI.path.ifBlank { "/index.html" }
-        val normalizedPath = if (rawPath == "/") "/index.html" else rawPath
+        val normalizedPath = if (rawPath.endsWith("/")) "${rawPath}index.html" else rawPath
 
         if (normalizedPath == "/api/me") {
             val payload = fakeAccountMeJson ?: """{"signedIn":false,"signInAvailable":false}"""
@@ -136,9 +136,77 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
     }
 
     @Test
+    fun `landing page loads at root without booting Wasm and launches into the suite`() {
+        val requestedUrls = mutableListOf<String>()
+        page.onRequest { requestedUrls += it.url() }
+
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/")
+        page.waitForFunction("() => document.documentElement.dataset.siteReady === 'true'")
+
+        assertThat(page.locator("#skaldoria-landing")).isVisible()
+        assertThat(page.locator("#suite-nav")).isHidden()
+        assertThat(page.locator("#skaldoria-boot-loader")).isHidden()
+        assertEquals("landing", page.evaluate("() => document.documentElement.dataset.view"))
+        assertEquals("Skaldoria — The Realm of the Master Storyteller", page.title())
+
+        // Visiting the landing page uses the lightweight Kotlin/Wasm DOM shell (site/skaldoria-site.js)
+        // and must not fetch the heavy Compose/Skiko suite bundle.
+        assertTrue(
+            requestedUrls.any { it.contains("site/skaldoria-site.js") },
+            "Landing page should boot the lightweight Kotlin/Wasm site shell, requested: $requestedUrls"
+        )
+        assertTrue(
+            requestedUrls.none { it.contains("skaldoria-web.js") || it.contains("skiko") },
+            "Landing page should not boot the Compose/Skiko suite eagerly, requested: $requestedUrls"
+        )
+
+        // All four tools are advertised with direct hash routes.
+        for (tool in listOf("studio", "writer", "canvas", "cv")) {
+            assertTrue(
+                page.locator("#suite a[href='#/$tool']").count() >= 1,
+                "Expected a launch card for #/$tool on the landing page"
+            )
+        }
+
+        // Interactive hero preview tabs switch panels and update the open link.
+        page.locator("#tab-canvas").click()
+        assertThat(page.locator("#panel-canvas")).isVisible()
+        assertThat(page.locator("#panel-studio")).isHidden()
+        assertThat(page.locator("#lp-showcase-open")).hasAttribute("href", "#/canvas")
+        assertThat(page.locator("#lp-showcase-open")).hasText("Open Canvas →")
+
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(File("build/web-landing.png").toPath()))
+
+        // Launching a tool from the landing page switches to app mode and boots the Wasm suite.
+        page.locator("#suite a[href='#/writer']").click()
+        page.waitForFunction("() => document.documentElement.dataset.view === 'app' && document.body.dataset.tool === 'writer' && window.__skaldoriaDocuments")
+        assertThat(page.locator("#skaldoria-landing")).isHidden()
+        assertThat(page.locator("#suite-nav")).isVisible()
+
+        // Clicking the SKALDORIA brand in the suite bar returns cleanly to the landing page.
+        val scriptLoadsBeforeReturn = requestedUrls.count { it.contains("skaldoria-web.js") }
+        assertEquals(1, scriptLoadsBeforeReturn, "skaldoria-web.js should load once when launching the app")
+        page.locator("#suite-nav .suite-brand").click()
+        page.waitForFunction("() => document.documentElement.dataset.view === 'landing'")
+        assertThat(page.locator("#skaldoria-landing")).isVisible()
+        assertEquals("Skaldoria — The Realm of the Master Storyteller", page.title())
+
+        // Re-entering another tool reuses the already-booted Wasm runtime without reloading it.
+        page.locator("#suite a[href='#/studio']").click()
+        page.waitForFunction("() => document.documentElement.dataset.view === 'app' && document.body.dataset.tool === 'studio' && window.__skaldoriaDeckStatus")
+        assertEquals(
+            1,
+            requestedUrls.count { it.contains("skaldoria-web.js") },
+            "Re-entering the suite from the landing page should not reload skaldoria-web.js"
+        )
+        assertTrue(pageErrors.isEmpty(), "Landing page produced console/page errors: $pageErrors")
+    }
+
+    @Test
     fun `wasm web deck boots in Chromium with branded metadata and navigates slides`() {
         page.setViewportSize(1280, 720)
-        page.navigate("$baseUrl/index.html")
+        page.navigate("$baseUrl/index.html#/studio")
 
         page.waitForFunction("() => window.__skaldoriaDeckStatus && window.__skaldoriaDeckStatus.slideCount > 1")
 
@@ -444,6 +512,218 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
         } finally {
             fakeAccountMeJson = null
         }
+    }
+
+    @Test
+    fun markdownSyntaxGuideSwitchesBetweenPresentationsAndCvWithoutBootingWasm() {
+        page.setViewportSize(1440, 960)
+        val requestedUrls = mutableListOf<String>()
+        page.onRequest { req -> requestedUrls += req.url() }
+
+        page.navigate("$baseUrl/guide/")
+        page.waitForFunction("() => document.documentElement.dataset.siteReady === 'true'")
+        assertThat(page.locator("#guide-panel-presentations")).isVisible()
+        assertThat(page.locator("#guide-panel-cv")).isHidden()
+        assertThat(page.locator("[data-guide-toc='presentations']")).isVisible()
+        assertThat(page.locator("[data-guide-toc='cv']")).isHidden()
+        assertThat(page.locator("#guide-open-app")).hasAttribute("href", "/#/studio")
+        assertTrue(
+            requestedUrls.any { it.contains("site/skaldoria-site.js") },
+            "Syntax guide should run via the lightweight Kotlin/Wasm site shell, got: $requestedUrls"
+        )
+        assertTrue(
+            requestedUrls.none { it.contains("skaldoria-web.js") || it.contains("skiko") },
+            "Syntax guide should not boot the Compose/Skiko suite bundle, got: $requestedUrls"
+        )
+        val mermaidText = page.locator("#pres-mermaid").innerText()
+        assertTrue(mermaidText.contains("State diagrams"), "Guide should document State diagrams")
+        assertTrue(mermaidText.contains("Class diagrams"), "Guide should document Class diagrams")
+        assertTrue(mermaidText.contains("Entity-Relationship (ER) diagrams"), "Guide should document ER diagrams")
+        assertTrue(!mermaidText.contains("Unsupported diagram types"), "Guide must not claim State/Class/ER are unsupported")
+
+        page.screenshot(Page.ScreenshotOptions().setPath(File("build/web-guide.png").toPath()))
+
+        // Switch to CV guide via tab click
+        page.locator("#guide-tab-cv").click()
+        assertThat(page.locator("#guide-panel-cv")).isVisible()
+        assertThat(page.locator("#guide-panel-presentations")).isHidden()
+        assertThat(page.locator("[data-guide-toc='cv']")).isVisible()
+        assertThat(page.locator("[data-guide-toc='presentations']")).isHidden()
+        assertThat(page.locator("#guide-open-app")).hasAttribute("href", "/#/cv")
+        assertEquals("#cv", page.evaluate("() => location.hash"))
+
+        page.screenshot(Page.ScreenshotOptions().setPath(File("build/web-guide-cv.png").toPath()))
+
+        // Direct deep-link to /guide/#cv opens straight into the CV syntax reference
+        page.navigate("$baseUrl/guide/#cv")
+        page.waitForFunction("() => document.documentElement.dataset.siteReady === 'true'")
+        assertThat(page.locator("#guide-panel-cv")).isVisible()
+        assertThat(page.locator("#guide-panel-presentations")).isHidden()
+        assertThat(page.locator("#guide-open-app")).hasAttribute("href", "/#/cv")
+
+        // Deep-link to a specific CV subsection activates the CV tab automatically
+        page.navigate("$baseUrl/guide/#cv-frontmatter")
+        page.waitForFunction("() => document.documentElement.dataset.siteReady === 'true'")
+        assertThat(page.locator("#guide-panel-cv")).isVisible()
+        assertThat(page.locator("#cv-frontmatter")).isVisible()
+
+        assertTrue(
+            requestedUrls.none { it.contains("skaldoria-web.js") || it.contains("skiko") },
+            "Syntax guide should remain free of Compose/Skiko suite requests: $requestedUrls"
+        )
+        assertTrue(pageErrors.isEmpty(), "Syntax guide produced console/page errors: $pageErrors")
+    }
+
+    @Test
+    fun canvasSupportsDuplicateNudgeAndSuppressesBrowserContextMenu() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/canvas")
+        page.waitForFunction("() => document.body.dataset.tool === 'canvas' && window.__skaldoriaDocuments && window.__skaldoriaDocuments.canvasNodes > 0")
+        awaitIdle()
+
+        val initialCount = (page.evaluate("() => window.__skaldoriaDocuments.canvasNodes") as Number).toInt()
+
+        // Double-click empty canvas to create a clean node and enter Whimsical inline WYSIWYG editing immediately.
+        page.mouse().dblclick(1120.0, 440.0)
+        page.waitForFunction(
+            "() => JSON.parse(localStorage.getItem('skaldoria.draft.canvas') || '{}').nodes?.length === ${initialCount + 1}"
+        )
+        page.waitForTimeout(200.0)
+
+        // Type directly into the freshly created node without '# New Card' boilerplate, then bold via Ctrl+A + Ctrl+B.
+        page.keyboard().insertText("Auth API")
+        page.waitForTimeout(150.0)
+        page.keyboard().press("ControlOrMeta+A")
+        page.waitForTimeout(100.0)
+        page.keyboard().press("ControlOrMeta+KeyB")
+        page.waitForFunction(
+            "() => { const nodes = JSON.parse(localStorage.getItem('skaldoria.draft.canvas') || '{}').nodes || []; " +
+                "return (nodes[nodes.length - 1]?.markdown || '').includes('**Auth API**'); }"
+        )
+        page.screenshot(Page.ScreenshotOptions().setPath(File("build/web-canvas-inspector.png").toPath()))
+
+        // Escape exits inline editing while keeping the card selected and rendering formatted preview.
+        page.keyboard().press("Escape")
+        page.waitForTimeout(200.0)
+        page.screenshot(Page.ScreenshotOptions().setPath(File("build/web-canvas-after-esc.png").toPath()))
+
+        // Ctrl+D duplicates the selected node (and selects the duplicate) immediately after Escape.
+        page.keyboard().press("ControlOrMeta+KeyD")
+        page.waitForFunction(
+            "() => JSON.parse(localStorage.getItem('skaldoria.draft.canvas') || '{}').nodes?.length === ${initialCount + 2}"
+        )
+
+        val xBeforeNudge = (page.evaluate(
+            "() => { const nodes = JSON.parse(localStorage.getItem('skaldoria.draft.canvas')).nodes; return nodes[nodes.length - 1].x; }"
+        ) as Number).toDouble()
+
+        // ArrowRight nudges the selected node by 10px in canvas coordinates.
+        page.keyboard().press("ArrowRight")
+        page.waitForFunction(
+            "() => { const nodes = JSON.parse(localStorage.getItem('skaldoria.draft.canvas')).nodes; return Math.abs(nodes[nodes.length - 1].x - (${xBeforeNudge + 10.0})) < 0.5; }"
+        )
+
+        // Browser native contextmenu event inside the Canvas root must be prevented so Skaldoria's menu owns right-click.
+        val contextMenuPrevented = page.evaluate(
+            """() => {
+                const root = document.getElementById('skaldoria-root');
+                const evt = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 1120, clientY: 440 });
+                root.dispatchEvent(evt);
+                return evt.defaultPrevented;
+            }"""
+        ) as Boolean
+        assertTrue(contextMenuPrevented, "Native browser contextmenu must be suppressed over the Skaldoria Canvas")
+
+        // Real right-click on empty canvas opens the Skaldoria context menu cleanly without page errors.
+        page.mouse().click(1080.0, 320.0, com.microsoft.playwright.Mouse.ClickOptions().setButton(com.microsoft.playwright.options.MouseButton.RIGHT))
+        page.waitForTimeout(250.0)
+        page.screenshot(Page.ScreenshotOptions().setPath(File("build/web-canvas-context-menu.png").toPath()))
+
+        // Click "Add Diamond" (4th menu item below the click anchor) and verify a Diamond node is created.
+        page.mouse().click(1150.0, 496.0)
+        page.waitForFunction(
+            "() => { const nodes = JSON.parse(localStorage.getItem('skaldoria.draft.canvas') || '{}').nodes || []; " +
+                "return nodes.length === ${initialCount + 3} && nodes[nodes.length - 1].shape === 'Diamond'; }"
+        )
+
+        assertTrue(pageErrors.isEmpty(), "Canvas interactions produced console/page errors: $pageErrors")
+    }
+
+    @Test
+    fun openAndSavePickersApplyExtensionFilters() {
+        page.setViewportSize(1440, 960)
+        page.navigate("$baseUrl/index.html#/studio")
+        page.waitForFunction("() => document.body.dataset.tool === 'studio' && typeof window.skaldoriaFiles?.open === 'function'")
+        awaitIdle()
+
+        // Verify fallback hidden input advertises .md, .markdown, .mdpres, .mdproj, and .json
+        val fallbackAccept = page.locator("#skaldoria-file-input").getAttribute("accept") ?: ""
+        assertTrue(".mdpres" in fallbackAccept && ".mdproj" in fallbackAccept, "Fallback input accept missing project extensions: $fallbackAccept")
+
+        // Intercept showOpenFilePicker & showSaveFilePicker so we can assert exact picker options without OS UI
+        page.evaluate(
+            """() => {
+                window.__capturedOpenCalls = [];
+                window.__capturedSaveCalls = [];
+                window.showOpenFilePicker = async (options) => {
+                    window.__capturedOpenCalls.push(options);
+                    throw new DOMException('Cancelled', 'AbortError');
+                };
+                window.showSaveFilePicker = async (options) => {
+                    window.__capturedSaveCalls.push(options);
+                    throw new DOMException('Cancelled', 'AbortError');
+                };
+            }"""
+        )
+
+        // 1. Studio Open button -> .md, .markdown, .mdpres, .mdproj, .json
+        page.mouse().click(258.0, 73.0)
+        page.waitForFunction("() => window.__capturedOpenCalls.length === 1")
+
+        // 2. Writer Open button -> .md, .markdown, .txt
+        page.evaluate("() => { location.hash = '#/writer' }")
+        page.waitForFunction("() => document.body.dataset.tool === 'writer'")
+        awaitIdle()
+        page.mouse().click(306.0, 70.0)
+        page.waitForFunction("() => window.__capturedOpenCalls.length === 2")
+
+        // 3. Canvas Open button -> .canvas, .json
+        page.evaluate("() => { location.hash = '#/canvas' }")
+        page.waitForFunction("() => document.body.dataset.tool === 'canvas'")
+        awaitIdle()
+        page.mouse().click(604.0, 80.0)
+        page.waitForFunction("() => window.__capturedOpenCalls.length === 3")
+
+        // 4. CV Open button -> .md, .markdown
+        page.evaluate("() => { location.hash = '#/cv' }")
+        page.waitForFunction("() => document.body.dataset.tool === 'cv' && (localStorage.getItem('skaldoria.draft.cv') || '').length > 100")
+        awaitIdle()
+        page.mouse().click(1060.0, 73.0)
+        page.waitForFunction("() => window.__capturedOpenCalls.length === 4")
+
+        // 5. Save picker filter verification (.md and .canvas)
+        page.evaluate(
+            """() => {
+                window.skaldoriaFiles.save('', 'deck.md', '# Hi', () => {}, () => {});
+                window.skaldoriaFiles.chooseSave('', 'board.canvas', () => {}, () => {});
+            }"""
+        )
+        page.waitForFunction("() => window.__capturedSaveCalls.length === 2")
+
+        val summary = page.evaluate(
+            """() => JSON.stringify({
+                open: window.__capturedOpenCalls,
+                save: window.__capturedSaveCalls
+            })"""
+        ) as String
+
+        assertTrue(summary.contains("\"Markdown & Deck Projects\""), "Studio picker missing label: $summary")
+        assertTrue(summary.contains("\".md\"") && summary.contains("\".markdown\""), "Missing markdown extensions: $summary")
+        assertTrue(summary.contains("\".mdpres\"") && summary.contains("\".mdproj\""), "Missing deck project extensions: $summary")
+        assertTrue(summary.contains("\"Markdown & Text Documents\"") && summary.contains("\".txt\""), "Writer picker missing .txt filter: $summary")
+        assertTrue(summary.contains("\"Skaldoria Canvas\"") && summary.contains("\".canvas\""), "Canvas picker missing .canvas filter: $summary")
+        assertTrue(summary.contains("\"excludeAcceptAllOption\":false"), "Pickers must keep All Files fallback enabled: $summary")
+        assertTrue(pageErrors.isEmpty(), "Picker filter checks produced console/page errors: $pageErrors")
     }
 
     /** Chooses Export → Export PDF Presentation in the Studio top bar. */

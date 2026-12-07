@@ -19,10 +19,22 @@ val accountPage by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
 }
-dependencies { accountPage(project(":skaldoria-account-page", "accountPageDistribution")) }
+/** The lightweight Kotlin/Wasm DOM shell for `/` and `/guide/` (apps/site), shipped under site/. */
+val siteShell by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+dependencies {
+    accountPage(project(":skaldoria-account-page", "accountPageDistribution"))
+    siteShell(project(":skaldoria-site", "siteDistribution"))
+}
 val bundleAccountPage = tasks.register<Sync>("bundleAccountPage") {
     from(accountPage)
     into(layout.buildDirectory.dir("accountPage/account"))
+}
+val bundleSiteShell = tasks.register<Sync>("bundleSiteShell") {
+    from(siteShell)
+    into(layout.buildDirectory.dir("siteShell/site"))
 }
 
 kotlin {
@@ -31,6 +43,7 @@ kotlin {
     sourceSets {
         val wasmJsMain by getting {
             resources.srcDir(bundleAccountPage.map { it.destinationDir.parentFile })
+            resources.srcDir(bundleSiteShell.map { it.destinationDir.parentFile })
             dependencies {
                 implementation(project(":skaldoria-markdown"))
                 implementation(project(":skaldoria-shared-ui"))

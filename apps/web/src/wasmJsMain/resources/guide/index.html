@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Syntax Guide — Skaldoria</title>
+    <meta name="description" content="Complete Markdown syntax reference for Skaldoria Studio presentations and Skaldoria CV resumes: slide directives, Mermaid diagrams, LaTeX math, live polls, front matter, ATS sections, and deterministic pagination.">
+    <meta name="theme-color" content="#0B0F19">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+    <a class="g-skip" href="#guide-main">Skip to content</a>
+
+    <header class="g-header">
+        <div class="g-header-inner">
+            <div class="g-brand-group">
+                <a class="g-brand" href="/" aria-label="Skaldoria home">
+                    <img src="/favicon.svg" alt="" width="28" height="28">
+                    <span>SKALDORIA</span>
+                </a>
+                <span class="g-crumb-sep" aria-hidden="true"></span>
+                <span class="g-crumb-title">Markdown Syntax Guide</span>
+            </div>
+            <div class="g-header-actions">
+                <a class="g-btn g-btn-secondary" href="/">Home</a>
+                <a id="guide-open-app" class="g-btn g-btn-primary" href="/#/studio">Open Studio →</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="g-banner">
+        <div class="g-banner-inner">
+            <p class="g-banner-kicker">Authoring Reference</p>
+            <h1>Skaldoria Markdown Syntax Guide</h1>
+            <p>Every rule below matches the exact parser running inside Skaldoria. Choose a guide to view supported syntax, directives, and a copy-ready starter template.</p>
+            <div id="guide-tabs" class="g-mode-tabs" role="tablist" aria-label="Choose syntax guide">
+                <button id="guide-tab-presentations" class="g-mode-tab" type="button" role="tab" aria-selected="true" aria-controls="guide-panel-presentations" data-guide="presentations" tabindex="0">
+                    <span class="g-tab-badge studio" aria-hidden="true">▣</span>
+                    Presentations (Studio)
+                </button>
+                <button id="guide-tab-cv" class="g-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="guide-panel-cv" data-guide="cv" tabindex="-1">
+                    <span class="g-tab-badge cv" aria-hidden="true">CV</span>
+                    CV &amp; Resumes
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <div class="g-shell">
+        <aside class="g-toc" aria-label="Table of contents">
+            <nav data-guide-toc="presentations" aria-label="Presentations sections">
+                <p class="g-toc-heading">Presentations</p>
+                <ul>
+                    <li><a href="#pres-overview">At a glance</a></li>
+                    <li><a href="#pres-slides">1. Slides &amp; headings</a></li>
+                    <li><a href="#pres-text">2. Lists, text &amp; quotes</a></li>
+                    <li><a href="#pres-code">3. Code &amp; highlights</a></li>
+                    <li><a href="#pres-mermaid">4. Mermaid diagrams</a></li>
+                    <li><a href="#pres-math">5. LaTeX math</a></li>
+                    <li><a href="#pres-media">6. Tables, images &amp; metrics</a></li>
+                    <li><a href="#pres-notes">7. Speaker notes</a></li>
+                    <li><a href="#pres-directives">8. Directives, pacing &amp; polls</a></li>
+                    <li><a href="#pres-parking">9. Parking lot</a></li>
+                    <li><a href="#pres-layouts">10. Smart auto-layouts</a></li>
+                    <li><a href="#pres-example">Starter deck</a></li>
+                </ul>
+            </nav>
+
+            <nav data-guide-toc="cv" aria-label="CV sections" hidden>
+                <p class="g-toc-heading">CV &amp; Resumes</p>
+                <ul>
+                    <li><a href="#cv-overview">At a glance</a></li>
+                    <li><a href="#cv-frontmatter">1. Settings (front matter)</a></li>
+                    <li><a href="#cv-candidate">2. Candidate name</a></li>
+                    <li><a href="#cv-contacts">3. Contacts</a></li>
+                    <li><a href="#cv-sections">4. Sections</a></li>
+                    <li><a href="#cv-entries">5. Entries</a></li>
+                    <li><a href="#cv-roles">6. Roles within an entry</a></li>
+                    <li><a href="#cv-content">7. Content &amp; limits</a></li>
+                    <li><a href="#cv-pagination">8. Pagination &amp; ATS</a></li>
+                    <li><a href="#cv-example">Starter CV</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main id="guide-main" class="g-article">
+            <!-- ========================================================= -->
+            <!-- PRESENTATIONS GUIDE                                       -->
+            <!-- ========================================================= -->
+            <div id="guide-panel-presentations" role="tabpanel" aria-labelledby="guide-tab-presentations" data-guide-panel="presentations">
+                <section id="pres-overview" class="g-section">
+                    <h2>Presentations — At a glance</h2>
+                    <p>Skaldoria Studio parses standard Markdown into structured slides and automatically picks a balanced layout based on each slide's content. HTML comments hold presenter metadata — notes, pacing budgets, layout overrides, live polls, and follow-up items — without cluttering your slides.</p>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Write</th><th>It becomes</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>---</code> on its own line</td><td>Slide separator (explicit split)</td></tr>
+                                <tr><td><code># Title</code> or <code>## Title</code></td><td>Slide title (also starts a new slide if the current slide already has content)</td></tr>
+                                <tr><td><code>### Subtitle</code></td><td>Slide subtitle (never starts a new slide)</td></tr>
+                                <tr><td><code>```kotlin [1-3|5]</code></td><td>Syntax-highlighted code block with lines 1, 2, 3 and 5 highlighted</td></tr>
+                                <tr><td><code>```mermaid</code></td><td>Native flowchart, sequence, state, class, ER, or Gantt diagram</td></tr>
+                                <tr><td><code>$$ formula $$</code></td><td>Native LaTeX equation (single-line or multi-line)</td></tr>
+                                <tr><td><code>99.99% Uptime</code> (first line)</td><td>Full-slide Big Metric (KPI) callout</td></tr>
+                                <tr><td><code>&lt;!-- note: … --&gt;</code> or <code>&gt; note: …</code></td><td>Private speaker note (Presenter Console &amp; Phone Remote)</td></tr>
+                                <tr><td><code>&lt;!-- pace: 90s --&gt;</code></td><td>Per-slide time budget for the live pacing gauge</td></tr>
+                                <tr><td><code>&lt;!-- poll: A | B | C --&gt;</code></td><td>Live audience poll with real-time bar graph</td></tr>
+                                <tr><td><code>&lt;!-- layout: split_code --&gt;</code></td><td>Explicit layout override</td></tr>
+                                <tr><td><code>&lt;!-- parking-lot: [ ] Q? --&gt;</code></td><td>Persisted follow-up question in the Parking Lot drawer</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="pres-slides" class="g-section">
+                    <h2>1. Slides &amp; headings</h2>
+                    <p>Separate slides with a horizontal rule (<code>---</code>). You can also split slides naturally by starting a new <code>#</code> or <code>##</code> heading once the current slide already has a heading or more than two lines of content.</p>
+                    <ul>
+                        <li><strong><code>#</code> and <code>##</code></strong> set the slide's title.</li>
+                        <li><strong><code>###</code></strong> sets the slide's subtitle (or lead text if a subtitle already exists) — it never breaks into a new slide.</li>
+                        <li>A <code>---</code> line inside a fenced code block is treated as code, never as a slide split.</li>
+                        <li>If the <strong>first slide</strong> has only a title and up to two short lines of text, it automatically becomes a centered <strong>Hero Title</strong> slide. Any later slide with only a title becomes a <strong>Section Header</strong>.</li>
+                    </ul>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Slide structure</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code># Designing Resilient Systems
+### Architecture Review · Q4 2026
+
+Presented by Alex Morgan
+
+---
+
+## Core Principles
+
+- Fail fast and isolate blast radius
+- Measure real latency, not averages</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-text" class="g-section">
+                    <h2>2. Lists, text &amp; quotes</h2>
+                    <p>Use standard Markdown bullets (<code>-</code> or <code>*</code>), numbered lists (<code>1.</code>), paragraphs, and inline formatting: <code>**bold**</code>, <code>*italic*</code>, <code>`inline code`</code>, <code>~~strikethrough~~</code>, and <code>[links](https://example.com)</code>. Switching between bullets and numbered items starts a separate list cleanly.</p>
+                    <h3>Blockquotes with author attribution</h3>
+                    <p>Start lines with <code>&gt;</code>. To attach an author credit, add a final quote line beginning with <code>--</code> or <code>-</code>. A slide containing only a quote automatically uses the <strong>Big Quote</strong> layout.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Big Quote</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Simplicity First
+
+&gt; Simplicity is prerequisite for reliability.
+&gt; -- Edsger W. Dijkstra</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-code" class="g-section">
+                    <h2>3. Code blocks &amp; line highlights</h2>
+                    <p>Both backtick (<code>```</code>) and tilde (<code>~~~</code>) fences are supported (length 3 or more). Add an optional bracketed range after the language name to highlight specific lines during a walkthrough:</p>
+                    <ul>
+                        <li>Single lines: <code>[2]</code> or <code>[2,5]</code></li>
+                        <li>Ranges: <code>[1-3]</code></li>
+                        <li>Combined with commas or pipes: <code>[1-3|6]</code> or <code>[1-3,6,9-10]</code></li>
+                    </ul>
+                    <p>A code block on its own selects <strong>Full Code</strong>. Pairing a code block with text or bullets automatically selects <strong>Split Text &amp; Code</strong>.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Highlighted code</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Deterministic Pacing
+
+- Budgets are optional per slide
+- Unbudgeted slides share what remains
+
+```kotlin [2-3|5]
+fun driftSeconds(elapsed: Long, budgets: List&lt;Long&gt;, slide: Int): Long {
+    val scheduled = budgets.take(slide).sum()
+    return elapsed - scheduled
+}
+```</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-mermaid" class="g-section">
+                    <h2>4. Mermaid diagrams (native)</h2>
+                    <p>Open a fenced block with <code>mermaid</code> (synonyms: <code>diagram</code>, <code>flowchart</code>, <code>sequence</code>, <code>graph</code>, <code>state</code>, <code>class</code>, <code>er</code>, <code>gantt</code>). Skaldoria lays out and draws all six diagram families natively in Compose — no browser CDN or external network needed.</p>
+                    <h3>Flowcharts</h3>
+                    <p>Uses a layered Sugiyama-style layout (<code>graph TD</code>, <code>graph LR</code>, <code>flowchart TD</code>, etc.). Supports node shapes <code>[rect]</code>, <code>(round)</code>, <code>((circle))</code>, <code>{diamond}</code>, <code>{{hexagon}}</code>, <code>[(datastore)]</code>, edge labels in both <code>--&gt;|label|</code> and <code>-- label --&gt;</code> forms, and <code>subgraph … end</code> clusters.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Flowchart</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Request Pipeline
+
+```mermaid
+graph LR
+    A[Client] --&gt;|HTTPS| B{API Gateway}
+    subgraph Backend
+        B --&gt; C[Auth Service]
+        B --&gt; D[(PostgreSQL)]
+    end
+```</code></pre>
+                    </div>
+
+                    <h3>Sequence diagrams</h3>
+                    <p>Supports <code>participant … as</code> aliases, all eight arrow types (<code>-&gt;</code>, <code>-&gt;&gt;</code>, <code>--&gt;</code>, <code>--&gt;&gt;</code>, <code>-x</code>, <code>--x</code>, <code>-)</code>, <code>--)</code>), <code>loop</code> / <code>alt</code> / <code>else</code> / <code>opt</code> / <code>par</code> frames, <code>Note over|left of|right of</code>, activation bars, self-calls, and <code>autonumber</code>.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Sequence diagram</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## OAuth PKCE Handshake
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant S as Accounts API
+    B-&gt;&gt;S: GET /api/auth/google
+    S--&gt;&gt;B: 302 Redirect + PKCE state
+    Note over B,S: Session cookie is HttpOnly + SameSite=Lax
+```</code></pre>
+                    </div>
+
+                    <h3>State diagrams</h3>
+                    <p>Supports <code>stateDiagram-v2</code> and <code>stateDiagram</code> with solid initial <code>[*]</code> and bullseye terminal <code>[*]</code> markers, labeled transitions (<code>From --&gt; To : event</code>), composite <code>state Name { … }</code> groups, and <code>&lt;&lt;choice&gt;&gt;</code>, <code>&lt;&lt;fork&gt;&gt;</code>, and <code>&lt;&lt;join&gt;&gt;</code> pseudo-states.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — State diagram</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Deployment Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --&gt; Building
+    Building --&gt; Verify : artifact ready
+    state Verify &lt;&lt;choice&gt;&gt;
+    Verify --&gt; Live : tests pass
+    Verify --&gt; Failed : regression
+    Live --&gt; [*]
+    Failed --&gt; [*]
+```</code></pre>
+                    </div>
+
+                    <h3>Class diagrams</h3>
+                    <p>Supports <code>classDiagram</code> with three-compartment UML class boxes (stereotype + header, attributes, and methods), visibility markers (<code>+</code>, <code>-</code>, <code>#</code>, <code>~</code>), and authentic UML relationship markers: inheritance (<code>&lt;|--</code>), realization (<code>&lt;|..</code>), composition (<code>*--</code>), aggregation (<code>o--</code>), association (<code>--&gt;</code>), and dependency (<code>..&gt;</code>) with optional cardinalities.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Class diagram</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Rendering Architecture
+
+```mermaid
+classDiagram
+    class SlideRenderer {
+        &lt;&lt;interface&gt;&gt;
+        +render(slide: Slide)
+    }
+    class NativeCanvasRenderer {
+        -PresentationTheme theme
+        +render(slide: Slide)
+    }
+    class DeckSession {
+        +Int currentIndex
+        +advance()
+    }
+    SlideRenderer &lt;|.. NativeCanvasRenderer : implements
+    DeckSession "1" *-- "1" SlideRenderer : owns
+```</code></pre>
+                    </div>
+
+                    <h3>Entity-Relationship (ER) diagrams</h3>
+                    <p>Supports <code>erDiagram</code> with entity attribute tables, <code>PK</code> / <code>FK</code> / <code>UK</code> key badges, identifying (<code>--</code>) and non-identifying (<code>..</code>) connectors, and crow's-foot cardinality notation at both ends (<code>||</code>, <code>|o</code>, <code>o|</code>, <code>}|</code>, <code>|{</code>, <code>}o</code>, <code>o{</code>).</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — ER diagram</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Workspace Schema
+
+```mermaid
+erDiagram
+    ACCOUNT ||--o{ PROJECT : owns
+    PROJECT ||--|{ DECK : contains
+    ACCOUNT {
+        uuid id PK
+        string email UK
+    }
+    PROJECT {
+        uuid id PK
+        uuid account_id FK
+        string title
+    }
+    DECK {
+        uuid id PK
+        uuid project_id FK
+        int slide_count
+    }
+```</code></pre>
+                    </div>
+
+                    <h3>Gantt charts</h3>
+                    <p>Supports <code>gantt</code> with <code>title</code>, <code>dateFormat</code>, <code>section</code> groups, <code>after</code> task dependencies, and scheduled bars colored by status (<code>done</code>, <code>active</code>, <code>crit</code>, <code>milestone</code>).</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Gantt chart</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Release Schedule
+
+```mermaid
+gantt
+    title v2.4 Launch Plan
+    dateFormat YYYY-MM-DD
+    section Engineering
+    Parser &amp; layout   :done, p1, 2026-04-01, 6d
+    Wasm optimization :active, p2, after p1, 5d
+    section Launch
+    Release QA        :crit, after p2, 3d
+```</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-math" class="g-section">
+                    <h2>5. LaTeX math formulas</h2>
+                    <p>Write display equations with <code>$$ … $$</code> (single-line or multi-line) or a fenced <code>```math</code> block (synonyms: <code>latex</code>, <code>katex</code>, <code>tex</code>, <code>equation</code>). Supports fractions (<code>\frac{a}{b}</code>), roots (<code>\sqrt{x}</code>), Greek letters (<code>\alpha</code>, <code>\Delta</code>, <code>\Omega</code>), operators (<code>\sum</code>, <code>\int</code>, <code>\prod</code>), and subscripts/superscripts.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — LaTeX formula</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Pacing Drift Formula
+
+$$ \Delta t = t_{elapsed} - \sum_{k &lt; i_{current}} b_k $$</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-media" class="g-section">
+                    <h2>6. Tables, images &amp; big metrics</h2>
+                    <h3>Data tables</h3>
+                    <p>Write standard GitHub-Flavored Markdown tables with a header row and a <code>|---|---|</code> separator row. Outer pipes are optional, and a blank line closes the table.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Table</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Engine Benchmarks
+
+| Metric | Target | Measured |
+| --- | --- | --- |
+| Frame rate | 60 FPS | 120 FPS |
+| Cold boot | &lt; 1.0s | 0.4s |</code></pre>
+                    </div>
+
+                    <h3>Images</h3>
+                    <p>Use <code>![Alt text](path)</code>. Relative paths resolve against the deck folder (or `.mdpres` project root); <code>http(s)://</code> URLs also work. Combining an image with text or bullets automatically selects <strong>Split Text &amp; Media</strong>.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Split Text &amp; Media</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Deployment Topology
+
+- Runs on a single ARM64 node
+- Zero open inbound ports
+
+![Cluster topology](assets/topology.png)</code></pre>
+                    </div>
+
+                    <h3>Big Metrics (KPIs)</h3>
+                    <p>When the <strong>first</strong> content line of a slide starts with a signed number, percentage, multiplier, magnitude suffix (<code>K</code>, <code>M</code>, <code>B</code>), or currency symbol (<code>$</code>, <code>€</code>, <code>£</code>) followed by a short 3–30 character label, Skaldoria promotes it to a <strong>Big Metric</strong> hero slide.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Big Metric</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Reliability
+
+99.99% Uptime Across Regions</code></pre>
+                    </div>
+                    <div class="g-callout">
+                        <p><strong>Why bare integers don't trigger KPIs:</strong> Requiring a unit or sign stops ordinary headings or prose like <code>2026 Roadmap Overview</code> from accidentally turning into a full-slide KPI.</p>
+                    </div>
+                </section>
+
+                <section id="pres-notes" class="g-section">
+                    <h2>7. Speaker notes</h2>
+                    <p>Speaker notes never appear on the audience screen — they show only in the Presenter Console and on the paired Phone Remote. You can add multiple notes per slide using either form:</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Speaker notes</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Latency Budget
+
+&lt;!-- note: Pause here and ask if anyone has hit tail-latency spikes --&gt;
+&lt;!-- speaker: Mention the p99 benchmark from last month --&gt;
+&gt; note: Keep this slide under 90 seconds
+
+- Budget p99 before optimizing p50</code></pre>
+                    </div>
+                    <div class="g-callout warn">
+                        <p><strong>Watch out:</strong> Fenced <code>::: notes</code> blocks are <strong>not</strong> supported. Writing <code>::: notes</code> renders your private notes as visible slide text. Always use <code>&lt;!-- note: … --&gt;</code>, <code>&lt;!-- speaker: … --&gt;</code>, or <code>&gt; note: …</code>.</p>
+                    </div>
+                </section>
+
+                <section id="pres-directives" class="g-section">
+                    <h2>8. Directives, pacing &amp; live polls</h2>
+                    <p>Place directives anywhere on a slide as HTML comments (<code>&lt;!-- key: value --&gt;</code>), or as bare <code>key: value</code> lines <em>before</em> the slide's title.</p>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Directive</th><th>Aliases</th><th>Accepted values</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>layout</code></td>
+                                    <td>—</td>
+                                    <td><code>hero</code>, <code>section</code>, <code>bullet</code>, <code>split_code</code>, <code>split_media</code>, <code>table</code>, <code>quote</code>, <code>metric</code>, <code>code</code>, <code>diagram</code>, <code>math</code>, <code>poll</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>pace</code></td>
+                                    <td><code>time</code>, <code>budget</code></td>
+                                    <td>Positive duration: <code>90</code> (seconds), <code>90s</code>, <code>2m</code>, <code>1m30s</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>transition</code></td>
+                                    <td>—</td>
+                                    <td><code>fade</code>, <code>slide</code> (<code>slide_horizontal</code>), <code>zoom</code>, <code>vertical</code> (<code>vertical_slide</code>)</td>
+                                </tr>
+                                <tr>
+                                    <td><code>poll</code></td>
+                                    <td><code>vote</code></td>
+                                    <td>Pipe-separated options: <code>Option A | Option B | Option C</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3>Per-slide pacing</h3>
+                    <p>Budget only the slow or deep-dive slides with <code>&lt;!-- pace: 2m --&gt;</code>; every unbudgeted slide automatically splits whatever time remains in your talk target. The Presenter Console displays live drift:</p>
+                    <div class="g-pills">
+                        <span class="g-pill"><span class="dot green"></span>ON TRACK (±20s)</span>
+                        <span class="g-pill"><span class="dot cyan"></span>AHEAD (&gt;20s early)</span>
+                        <span class="g-pill"><span class="dot amber"></span>BEHIND (&gt;20s late)</span>
+                        <span class="g-pill"><span class="dot red"></span>OVERTIME (&gt;75s or past target)</span>
+                    </div>
+
+                    <h3>Live in-slide polls</h3>
+                    <p>A <code>poll</code> directive adopts the slide's title as the question and renders a live bar chart updated in real time as audience members vote from their phones.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Pacing, transition &amp; live poll</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>## Which datastore do you run in production?
+&lt;!-- pace: 1m30s --&gt;
+&lt;!-- transition: zoom --&gt;
+&lt;!-- poll: PostgreSQL | SQLite | CockroachDB | Redis --&gt;</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-parking" class="g-section">
+                    <h2>9. Parking lot (follow-up questions)</h2>
+                    <p>Parking Lot items live right inside your Markdown file as comment directives (aliases: <code>parking-lot</code>, <code>parking_lot</code>, <code>followup</code>, <code>follow-up</code>). Check off resolved items with <code>[x]</code>, add an optional answer note, and reference a slide number. Skaldoria automatically attaches a stable <code>id:</code> so edits and deletions round-trip cleanly.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Parking lot directives</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>&lt;!-- parking-lot: [ ] What is throughput per shard? | slide:4 --&gt;
+&lt;!-- parking-lot: [x] Can we run air-gapped? | Yes, via offline HTML export | slide:2 --&gt;</code></pre>
+                    </div>
+                </section>
+
+                <section id="pres-layouts" class="g-section">
+                    <h2>10. Smart auto-layouts</h2>
+                    <p>You rarely need <code>&lt;!-- layout: … --&gt;</code> because Skaldoria classifies each slide from its elements in priority order:</p>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Layout</th><th>Triggered automatically when…</th><th>Override value</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><strong>Hero Title</strong></td><td>First slide with only a title and up to 2 short text lines</td><td><code>hero</code></td></tr>
+                                <tr><td><strong>Section Header</strong></td><td>Non-first slide with a title and no body elements</td><td><code>section</code></td></tr>
+                                <tr><td><strong>Live Poll</strong></td><td>Slide contains a <code>poll:</code> / <code>vote:</code> directive</td><td><code>poll</code></td></tr>
+                                <tr><td><strong>Diagram</strong></td><td>Slide contains a Mermaid diagram block</td><td><code>diagram</code></td></tr>
+                                <tr><td><strong>Math Formula</strong></td><td>Slide contains a LaTeX equation (without code or image)</td><td><code>math</code></td></tr>
+                                <tr><td><strong>Data Table</strong></td><td>Slide contains a Markdown table</td><td><code>table</code></td></tr>
+                                <tr><td><strong>Full Code</strong></td><td>Slide contains only a code block</td><td><code>code</code></td></tr>
+                                <tr><td><strong>Split Text &amp; Code</strong></td><td>Slide pairs a code block with text or a list</td><td><code>split_code</code></td></tr>
+                                <tr><td><strong>Split Text &amp; Media</strong></td><td>Slide pairs an image with text or a list</td><td><code>split_media</code></td></tr>
+                                <tr><td><strong>Big Quote</strong></td><td>Slide contains a blockquote (alone or with 1 element)</td><td><code>quote</code></td></tr>
+                                <tr><td><strong>Big Metric</strong></td><td>Slide's sole element is a KPI line with unit/sign</td><td><code>metric</code></td></tr>
+                                <tr><td><strong>Bullet List</strong></td><td>Default layout for lists and mixed prose</td><td><code>bullet</code></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="pres-example" class="g-section">
+                    <h2>Complete starter deck</h2>
+                    <p>Copy this deck and paste it straight into <strong>Skaldoria Studio</strong> to test layouts, Mermaid, LaTeX, speaker notes, pacing, and polls together.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>starter-deck.md</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code># Skaldoria Studio
+### Pure Markdown Presentations at 120 FPS
+
+Author in plain text. Present anywhere.
+&lt;!-- note: Welcome everyone and check the room audio. --&gt;
+
+---
+
+## Why Plain Markdown?
+&lt;!-- pace: 60s --&gt;
+
+- Version-controlled in Git alongside your code
+- Automatic layouts for code, diagrams, math &amp; tables
+- Offline single-file HTML and PDF export
+
+---
+
+## System Architecture
+&lt;!-- pace: 90s --&gt;
+
+```mermaid
+graph LR
+    A[Markdown File] --&gt; B[Shared Parser]
+    B --&gt; C[Desktop Compose]
+    B --&gt; D[Browser Wasm]
+```
+
+---
+
+## Code Walkthrough
+
+- Highlight the lines you are talking about
+- Supports both backtick and tilde fences
+
+```kotlin [2-3]
+fun greet(speaker: String): String {
+    val realm = "Skaldoria"
+    return "Welcome to $realm, $speaker!"
+}
+```
+
+---
+
+## Algorithmic Pacing
+
+$$ \Delta t = t_{elapsed} - \sum_{k &lt; i_{current}} b_k $$
+
+---
+
+## Reliability
+
+99.99% Offline Export Fidelity
+
+---
+
+## Quick Audience Check
+&lt;!-- poll: Desktop App | Browser Wasm | Both --&gt;
+
+&lt;!-- parking-lot: [ ] Share slide deck link after the talk | slide:1 --&gt;</code></pre>
+                    </div>
+
+                    <div class="g-try-card">
+                        <div>
+                            <h3>Ready to present?</h3>
+                            <p>Paste the starter deck into Studio right in your browser — no sign-in required.</p>
+                        </div>
+                        <a class="g-btn g-btn-primary" href="/#/studio">Open Skaldoria Studio →</a>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ========================================================= -->
+            <!-- CV GUIDE                                                  -->
+            <!-- ========================================================= -->
+            <div id="guide-panel-cv" role="tabpanel" aria-labelledby="guide-tab-cv" data-guide-panel="cv" hidden>
+                <section id="cv-overview" class="g-section">
+                    <h2>CV &amp; Resumes — At a glance</h2>
+                    <p>A Skaldoria CV is plain Markdown in which <strong>the heading level decides what each part is</strong>. The parser never guesses from what text looks like: a line is a contact, an entry, or a role only because of how it is written. Follow these rules and the preview, the selectable PDF, and every applicant tracking system (ATS) read the exact same document.</p>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Write</th><th>It becomes</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>---</code> block at the very top</td><td>Settings (<code>template</code>, <code>theme</code>, <code>font</code>, <code>paper</code>, <code>headline</code>)</td></tr>
+                                <tr><td><code># Name</code></td><td>The candidate. Exactly one.</td></tr>
+                                <tr><td>Lines right under the name</td><td>Contacts (become live links in the PDF header)</td></tr>
+                                <tr><td><code>## Section</code></td><td>A section: Experience, Education, Skills…</td></tr>
+                                <tr><td><code>### Entry</code></td><td>One job, degree, certificate, or project</td></tr>
+                                <tr><td><code>#### Role</code></td><td>A role inside an entry (e.g. a promotion at the same employer)</td></tr>
+                                <tr><td><code>- item</code> / <code>1. item</code></td><td>Bulleted or numbered achievement points</td></tr>
+                                <tr><td>Plain lines</td><td>Paragraphs</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="cv-frontmatter" class="g-section">
+                    <h2>1. Settings (front matter)</h2>
+                    <p>Optional. When present, the YAML front matter block must be the very first thing in the file.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>YAML — CV front matter</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>---
+template: professional-ats
+theme: modern-blue
+font: roboto
+paper: a4
+headline: Operations Analyst · Process Improvement
+---</code></pre>
+                    </div>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Key</th><th>Accepted values</th><th>Default</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>template</code></td>
+                                    <td><code>professional-ats</code> (business, operations &amp; client-facing roles), <code>software-engineer-ats</code> (compact technical CVs)</td>
+                                    <td><code>professional-ats</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>theme</code></td>
+                                    <td><code>ats-classic</code>, <code>modern-blue</code>, <code>graphite</code>, <code>forest</code>, <code>warm-minimal</code></td>
+                                    <td><code>ats-classic</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>font</code></td>
+                                    <td><code>roboto</code>, <code>inter</code>, <code>noto-sans</code>, <code>arial</code>, <code>calibri</code>, <code>georgia</code>, <code>cambria</code>, <code>system-sans</code>, <code>system-serif</code></td>
+                                    <td><code>roboto</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>paper</code></td>
+                                    <td><code>a4</code>, <code>letter</code></td>
+                                    <td><code>a4</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>headline</code></td>
+                                    <td>Free text shown directly under the candidate's name</td>
+                                    <td>none</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <ul>
+                        <li><strong>Only these five keys are read.</strong> Any other key is ignored.</li>
+                        <li><strong>Unrecognised values fall back silently to the default</strong>, so copy the identifiers above exactly.</li>
+                        <li><strong>Use <code>roboto</code> for identical layout on every machine and in the browser.</strong> Roboto is bundled with Skaldoria; other families are used on desktop only when installed, and fall back to Roboto otherwise.</li>
+                    </ul>
+                </section>
+
+                <section id="cv-candidate" class="g-section">
+                    <h2>2. The candidate name</h2>
+                    <p>Write exactly <strong>one</strong> level-one heading (<code>#</code>) with the candidate's name. It also populates the exported PDF's document title and author metadata. A missing or second <code>#</code> heading is flagged in diagnostics.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Candidate heading</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code># Alex Morgan</code></pre>
+                    </div>
+                </section>
+
+                <section id="cv-contacts" class="g-section">
+                    <h2>3. Contacts</h2>
+                    <p>Place contacts directly under the candidate's name, one per line, separated by <code>·</code>, or as a bulleted list. Contacts are recognised by <strong>explicit syntax only</strong> and exported as clickable URI links in the PDF:</p>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Contact</th><th>Write it as</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Email</td><td><code>alex.morgan@example.com</code> or <code>[Email](mailto:alex.morgan@example.com)</code></td></tr>
+                                <tr><td>Phone</td><td><code>[+1 (555) 123-4567](tel:+15551234567)</code> — always as a <code>tel:</code> link</td></tr>
+                                <tr><td>Website / Profile</td><td><code>https://example.com</code> or <code>[LinkedIn](https://linkedin.com/in/example)</code></td></tr>
+                                <tr><td>Location</td><td><code>Location: San Francisco, CA</code> or <code>Based in: San Francisco, CA</code></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Header contacts</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code># Alex Morgan
+
+alex.morgan@example.com · [+1 (555) 123-4567](tel:+15551234567)
+[LinkedIn](https://linkedin.com/in/alexmorgan) · [GitHub](https://github.com/alexmorgan)
+Location: San Francisco, CA</code></pre>
+                    </div>
+                    <div class="g-callout warn">
+                        <p><strong>Avoid bare numbers or labels:</strong> A bare phone number or city (<code>San Francisco, CA</code>) stays ordinary text because the parser never guesses. And mixing extra words on a contact line — like <code>Email: alex@example.com</code> — extracts the email into the header <em>and</em> keeps the text line below it, showing it twice. Stick to the exact forms in the table.</p>
+                    </div>
+                </section>
+
+                <section id="cv-sections" class="g-section">
+                    <h2>4. Sections</h2>
+                    <p>Each section is a level-two heading (<code>##</code>). The names below are recognised semantically (case-insensitive):</p>
+                    <div class="g-table-wrap">
+                        <table class="g-table">
+                            <thead>
+                                <tr><th>Section</th><th>Recognised headings</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Profile</td><td><code>Profile</code>, <code>Summary</code>, <code>About</code></td></tr>
+                                <tr><td>Experience</td><td><code>Experience</code>, <code>Work Experience</code>, <code>Employment</code></td></tr>
+                                <tr><td>Education</td><td><code>Education</code></td></tr>
+                                <tr><td>Skills</td><td><code>Skills</code>, <code>Technical Skills</code></td></tr>
+                                <tr><td>Projects</td><td><code>Projects</code></td></tr>
+                                <tr><td>Certifications</td><td><code>Certifications</code>, <code>Certificates</code></td></tr>
+                                <tr><td>Publications</td><td><code>Publications</code></td></tr>
+                                <tr><td>Languages</td><td><code>Languages</code></td></tr>
+                                <tr><td>Volunteering</td><td><code>Volunteering</code>, <code>Volunteer Experience</code></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>Any other heading (such as <code>## Training &amp; Courses</code>) is kept and laid out identically. For maximum ATS compatibility, prefer standard names — especially <code>Experience</code> and <code>Skills</code>.</p>
+                </section>
+
+                <section id="cv-entries" class="g-section">
+                    <h2>5. Entries</h2>
+                    <p>Each job, degree, certificate, or project is a level-three heading (<code>###</code>) inside a section. An entry placed before the first <code>##</code> section is reported in diagnostics.</p>
+                    <p>With the <code>professional-ats</code> template, write <strong><code>### Role — Organisation | dates</code></strong>:</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Structured entry</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>### Operations Analyst — Northwind | 2023–Present</code></pre>
+                    </div>
+                    <ul>
+                        <li><strong>Layout:</strong> the role is rendered prominently, while <code>Northwind | 2023–Present</code> moves to a quieter metadata line directly underneath.</li>
+                        <li><strong>Splitting rule:</strong> splits on the <strong>last</strong> <code> — </code> (space, em dash, space) and the <strong>first</strong> <code> | </code>.</li>
+                        <li><strong>Dashes inside role titles are safe:</strong> <code>Customer Service Rep — Retail Account — Northwind | 2014–2015</code> keeps everything before the last <code> — </code> as the role.</li>
+                        <li><strong>Either separator is optional:</strong> <code>### Northwind | 2016–Present</code> prints <code>Northwind</code> as the title with dates underneath; a heading with neither separator prints as written.</li>
+                        <li><strong>Template difference:</strong> only <code>professional-ats</code> splits entries into two lines; <code>software-engineer-ats</code> always prints the heading on one compact line as written.</li>
+                    </ul>
+                </section>
+
+                <section id="cv-roles" class="g-section">
+                    <h2>6. Roles within an entry</h2>
+                    <p>To show career progression at a single employer, make the employer the <code>###</code> entry and give each role a <strong>level-four heading (<code>####</code>)</strong>, newest first:</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Progression at one company</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>### Northwind | 2016–Present
+
+#### Operations Analyst | 2023–Present
+
+- Mapped the order-to-delivery process and removed two redundant approvals.
+
+#### Team Lead | 2019–2023
+
+- Coached a team of twelve support specialists.</code></pre>
+                    </div>
+                    <p>Several roles can also share one set of points — list the <code>####</code> roles first and put the shared bullets after the last role:</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>Markdown — Shared role description</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>### Online English Teacher (Part-Time)
+
+#### Example Academy | 2024–Present
+
+#### Sample Learning Co. | 2019–2021
+
+- Taught one-to-one lessons tailored to each learner's level.</code></pre>
+                    </div>
+                    <div class="g-callout">
+                        <p><strong>Always use <code>####</code>, never a <code>**bold**</code> paragraph:</strong> A role heading is protected from page breaks and moves to the next page together with its first point. A bold paragraph looks similar visually, but the layout engine cannot keep it attached to the bullets below it. Note that <code>####</code> is valid only inside a <code>###</code> entry, and <code>#####</code> or deeper headings are flagged.</p>
+                    </div>
+                </section>
+
+                <section id="cv-content" class="g-section">
+                    <h2>7. Content &amp; what is not supported</h2>
+                    <p>Inside sections and entries you can use:</p>
+                    <ul>
+                        <li><strong>Bulleted</strong> (<code>-</code>) and <strong>numbered</strong> (<code>1.</code>) lists.</li>
+                        <li><strong>Paragraphs</strong> (plain lines of text).</li>
+                        <li><strong>Inline formatting:</strong> <code>**bold**</code>, <code>*italic*</code>, and <code>[links](https://example.com)</code>. Leading bold labels work cleanly for grouped skills: <code>- **Tools:** Excel, Power BI, Salesforce</code>.</li>
+                        <li><strong>Horizontal divider:</strong> <code>---</code> on its own line.</li>
+                    </ul>
+                    <div class="g-callout warn">
+                        <p><strong>Not supported in CVs:</strong> Fenced code blocks (<code>```</code>), images, and HTML comments. A code fence triggers a diagnostic warning, and an HTML comment such as <code>&lt;!-- pagebreak --&gt;</code> renders literally as text rather than acting as a directive.</p>
+                    </div>
+                </section>
+
+                <section id="cv-pagination" class="g-section">
+                    <h2>8. Deterministic pagination &amp; ATS checklist</h2>
+                    <p>There are <strong>no manual page breaks</strong>. Both the live preview and the selectable-text PDF consume the exact same resolved layout at the chosen paper size, font, and template:</p>
+                    <ul>
+                        <li>Every heading stays with what follows it (section with first entry, entry with first point, role with first point).</li>
+                        <li>Short sections stay intact rather than stranding a single line on the next page.</li>
+                        <li>Lists split across pages only when at least two items land on each side.</li>
+                    </ul>
+                    <h3>ATS best-practice checklist</h3>
+                    <ul>
+                        <li>Use standard section names — especially <strong>Experience</strong>, <strong>Education</strong>, and <strong>Skills</strong>.</li>
+                        <li>Keep skills as plain comma-separated text, never tables, progress bars, or icons.</li>
+                        <li>Start achievements with strong action verbs (present tense for current role, past tense for prior roles).</li>
+                        <li>Put degrees directly in the heading: <code>### B.S. in Computer Science — Example University | 2015–2019</code>.</li>
+                        <li>Format contacts with the explicit syntax in Section 3 so they export as clickable header links.</li>
+                    </ul>
+                </section>
+
+                <section id="cv-example" class="g-section">
+                    <h2>Complete starter CV</h2>
+                    <p>Copy this template and paste it straight into <strong>Skaldoria CV</strong> to preview live A4 pagination and export a selectable-text PDF.</p>
+                    <div class="g-code-block">
+                        <div class="g-code-head"><span>starter-cv.md</span><button class="g-copy-btn" type="button">Copy</button></div>
+                        <pre><code>---
+template: professional-ats
+theme: modern-blue
+font: roboto
+paper: a4
+headline: Operations Analyst · Process Improvement
+---
+
+# Alex Morgan
+
+alex.morgan@example.com · [+1 (555) 123-4567](tel:+15551234567)
+[LinkedIn](https://linkedin.com/in/alexmorgan)
+Location: San Francisco, CA
+
+## Summary
+
+Operations analyst with eight years of experience streamlining service workflows and building clear executive reporting.
+
+## Experience
+
+### Northwind | 2016–Present
+
+#### Operations Analyst | 2023–Present
+
+- Mapped the order-to-delivery process and removed two redundant approval gates, cutting cycle time by 18%.
+- Built a weekly service dashboard adopted by four regional managers.
+
+#### Team Lead | 2019–2023
+
+- Coached a team of twelve support specialists and lifted first-contact resolution from 76% to 89%.
+
+### Customer Support Specialist — Contoso | 2015–2016
+
+- Resolved billing and account requests by phone, email, and live chat.
+
+## Education
+
+### Bachelor of Science in Business Administration — Example University | 2011–2015
+
+## Skills
+
+- **Process:** Process Mapping (BPMN), Root Cause Analysis, Lean
+- **Tools:** Excel, Power BI, Salesforce, SharePoint</code></pre>
+                    </div>
+
+                    <div class="g-try-card">
+                        <div>
+                            <h3>Ready to build your CV?</h3>
+                            <p>Open Skaldoria CV in your browser and export an ATS-ready, selectable-text PDF.</p>
+                        </div>
+                        <a class="g-btn g-btn-primary" href="/#/cv">Open Skaldoria CV →</a>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <footer class="g-footer">
+        <div class="g-footer-inner">
+            <span>Skaldoria — The Realm of the Master Storyteller · MIT License</span>
+            <nav class="g-footer-links" aria-label="Footer">
+                <a href="/">Home</a>
+                <a href="/#/studio">Studio</a>
+                <a href="/#/writer">Writer</a>
+                <a href="/#/canvas">Canvas</a>
+                <a href="/#/cv">CV</a>
+                <a href="/account/">Account</a>
+                <a href="https://github.com/esgaltur/Skaldoria" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </nav>
+        </div>
+    </footer>
+
+    <script src="../site/skaldoria-site.js"></script>
+</body>
+</html>

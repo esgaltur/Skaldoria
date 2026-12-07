@@ -9,19 +9,20 @@ enum class SuiteTool(val path: String) { Studio("studio"), Writer("writer"), Can
 
 /** Hash routing works on static hosts without server-side route rewrites. */
 class BrowserRouting {
-    var tool by mutableStateOf(parseTool(locationHash()))
+    var tool by mutableStateOf(parseTool(locationHash()) ?: SuiteTool.Studio)
         private set
-    fun install() = installRouting { tool = parseTool(it) }
+    fun install() = installRouting { hash -> parseTool(hash)?.let { tool = it } }
     fun dispose() = uninstallRouting()
     fun navigate(tool: SuiteTool) = navigateRoute(tool.path)
-    private fun parseTool(hash: String): SuiteTool = SuiteTool.entries.firstOrNull {
+    private fun parseTool(hash: String): SuiteTool? = SuiteTool.entries.firstOrNull {
         hash.removePrefix("#/").substringBefore('&').substringBefore('/') == it.path
-    } ?: SuiteTool.Studio
+    }
 }
 
 internal fun locationHash(): String = js("window.location.hash || ''")
 internal fun queryValue(name: String): String = js("new URLSearchParams(window.location.search).get(name) || ''")
 internal fun updateSlideHash(index: Int): Unit = js("""{
+    if (document.documentElement.dataset.view !== 'app') return;
     const hash = window.location.hash || '#/studio';
     const route = hash.startsWith('#/') ? hash.split('&')[0] : '#/studio';
     history.replaceState(null,'',route + '&slide=' + (index+1));

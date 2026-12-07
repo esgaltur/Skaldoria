@@ -143,5 +143,7 @@ private fun closeAudienceChannel(): Unit = js("{ window.__skaldoriaAudienceChann
 internal fun publishStatus(index: Int, count: Int, title: String): Unit = js("""{
     window.__skaldoriaDeckStatus={slideIndex:index,slideCount:count,slideTitle:title};
     document.body.dataset.slideIndex=String(index); document.body.dataset.slideCount=String(count); document.body.dataset.slideTitle=title;
-    document.title=(title ? title+' — ' : '')+'Skaldoria';
+    if (document.documentElement.dataset.view === 'app') {
+      document.title=(title ? title+' — ' : '')+'Skaldoria';
+    }
 }""")

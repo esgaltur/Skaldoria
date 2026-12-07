@@ -1,9 +1,13 @@
 # Browser suite
 
-Skaldoria Web is a Kotlin/Wasm single-page application. Hash routes work on static hosting:
+Skaldoria Web serves a static HTML landing page at `/` without booting WebAssembly, and loads
+the Kotlin/Wasm single-page application on demand when opening a tool route. Hash routes work on
+static hosting:
 
-| Route | Tool |
+| Route | View / Tool |
 | --- | --- |
+| `/` | Landing page with interactive workspace preview, tool cards, and desktop links (no Wasm boot) |
+| `/guide/` | Markdown syntax guide for Presentations (`#presentations`) and CV (`#cv`) (no Wasm boot) |
 | `#/studio` | Deck editor, preview, themes, find/replace, filmstrip, parking lot, presenting |
 | `#/writer` | Visual/source Markdown editing, split preview, outline, formatting |
 | `#/canvas` | Spatial Markdown cards, edges, inspector, minimap, tours, deck/document compilation |
