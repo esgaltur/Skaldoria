@@ -364,9 +364,11 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
         // A window that is already open is reused by the presenter view, and still closed on leaving.
         val stage = page.waitForPopup { toggle.click() }
-        // The stage boots and draws its first slide on the presenter page's thread; a click
-        // meanwhile lands as a long press, so wait for both and then for the thread to go idle.
+        // The stage boots and draws its first slide on the presenter page's thread; publishStatus
+        // fires on the broadcast callback before Compose paints FullscreenDeck, so wait for stage
+        // to finish painting and settle idle before clicking Presenter View.
         stage.waitForFunction("() => document.body.dataset.slideCount")
+        awaitIdle(stage)
         awaitIdle()
         var extraWindows = 0
         page.onPopup { extraWindows++ }
@@ -736,11 +738,20 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
     }
 
     /**
-     * Waits until the page's thread is idle. A click on a button inside a tooltip while the page is
-     * still busy is handled late enough to count as a long press, which the tooltip takes.
+     * Waits until [target] has painted pending animation frames and the page's thread is idle. A
+     * click on a button inside a tooltip while the page (or its same-thread popup) is still busy
+     * is handled late enough to count as a long press, which the tooltip takes.
      */
-    private fun awaitIdle() {
-        page.waitForFunction("() => new Promise(resolve => requestIdleCallback(() => resolve(true)))")
+    private fun awaitIdle(target: Page = page) {
+        target.waitForFunction(
+            """() => new Promise(resolve =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() =>
+                        requestIdleCallback(() => resolve(true))
+                    )
+                )
+            )"""
+        )
     }
 
     /**

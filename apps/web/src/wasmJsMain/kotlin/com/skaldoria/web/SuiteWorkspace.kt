@@ -90,11 +90,16 @@ fun SuiteWorkspace() {
     }
     PersistSuiteDrafts(session)
 
+    val exitPresenterMode = {
+        state.endPresenting()
+        audience.closeWindow()
+    }
+
     MaterialTheme {
         Box(Modifier.fillMaxSize().onKeyEvent { event ->
             when (routing.tool) {
                 SuiteTool.Studio -> when {
-                    state.isPresenterModeActive -> DeckKeyHandler.handle(event, state, DeckSurface.Console, state::endPresenting)
+                    state.isPresenterModeActive -> DeckKeyHandler.handle(event, state, DeckSurface.Console, exitPresenterMode)
                     state.isFullscreen -> DeckKeyHandler.handle(event, state, DeckSurface.Deck, state::endPresenting)
                     else -> handleStudioKey(event, state)
                 }
@@ -108,7 +113,7 @@ fun SuiteWorkspace() {
                 when (routing.tool) {
                     SuiteTool.Studio -> ProvideDeckEnvironment(state.deckBaseDir, state.audienceUrl) {
                         when {
-                            state.isPresenterModeActive -> PresenterView(state, state::endPresenting)
+                            state.isPresenterModeActive -> PresenterView(state, exitPresenterMode)
                             state.isFullscreen -> FullscreenDeck(state)
                             state.showWelcome -> WelcomeScreen(state)
                             else -> EditorWorkspace(state)
