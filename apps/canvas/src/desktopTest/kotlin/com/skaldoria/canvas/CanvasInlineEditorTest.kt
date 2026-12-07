@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Unit tests for Whimsical inline WYSIWYG transformation, formatting helpers, and smart list continuation. */
+/** Unit tests for inline WYSIWYG transformation, formatting helpers, and smart list continuation. */
 class CanvasInlineEditorTest {
 
     private val theme = BuiltinThemes.SkaldoriaDark

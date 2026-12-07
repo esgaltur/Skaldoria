@@ -19,7 +19,7 @@ import com.skaldoria.theme.PresentationTheme
 
 /**
  * Dual-mode Markdown [VisualTransformation] for Skaldoria Canvas:
- * - **Visual mode (`isVisualMode = true`)**: Whimsical-style inline WYSIWYG editing inside nodes.
+ * - **Visual mode (`isVisualMode = true`)**: Direct inline WYSIWYG editing inside nodes.
  *   Hides heading hashes, inline emphasis markers (`**`, `*`, `_`, `~~`, `` ` ``), and quote markers
  *   unless the caret is actively inside that exact marker/span, while displaying bullets as `•`
  *   and styling headings/emphasis in proportional typography matching card preview mode.
@@ -202,7 +202,7 @@ class CanvasMarkdownVisualTransformation(
          * Folds inline Markdown delimiters (`**`, `*`, `_`, `~~`, `` ` ``) across `[origIdx, lineEnd)`.
          * When the caret sits strictly inside an inline span, its delimiters stay softly visible so
          * the user can edit them without guesswork; everywhere else on the line, delimiters vanish
-         * so typing feels like a native Whimsical text box.
+         * so typing feels like a native rich-text card.
          */
         fun appendFoldedInline(lineEnd: Int) {
             while (origIdx < lineEnd) {

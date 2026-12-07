@@ -64,7 +64,7 @@ fun CanvasNodeInspector(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Whimsical inline formatting bar appears above the HUD while typing inside a node.
+        // Inline formatting bar appears above the HUD while typing inside a node.
         if (isEditingSingle && inlineEditorController != null) {
             Surface(
                 modifier = Modifier

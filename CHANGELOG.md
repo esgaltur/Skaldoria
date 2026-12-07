@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cardinality at both ends; `stateDiagram-v2` renders solid initial dots, terminal bullseyes,
   choice diamonds, and fork/join bars. Also supports `state`, `class`, `er`, and `gantt` fenced
   code-block synonyms in Studio and Writer.
-- **Whimsical-style Canvas editing.** Double-click inline text editing with live Markdown
+- **Direct inline Canvas editing.** Double-click inline text editing with live Markdown
   formatting, floating node inspector (shape, accent color, actions), right-click context menu,
   and a collapsible Markdown source drawer synced live with the canvas.
 - **File dialog extension filtering across desktop and web.** Open and Save dialogs in Studio,

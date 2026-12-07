@@ -585,7 +585,7 @@ class WasmWebDeckBrowserTest : BrowserTestBase() {
 
         val initialCount = (page.evaluate("() => window.__skaldoriaDocuments.canvasNodes") as Number).toInt()
 
-        // Double-click empty canvas to create a clean node and enter Whimsical inline WYSIWYG editing immediately.
+        // Double-click empty canvas to create a clean node and enter inline WYSIWYG editing immediately.
         page.mouse().dblclick(1120.0, 440.0)
         page.waitForFunction(
             "() => JSON.parse(localStorage.getItem('skaldoria.draft.canvas') || '{}').nodes?.length === ${initialCount + 1}"
