@@ -190,4 +190,27 @@ class DeckProjectManagerTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun `mdproj manifest is recognized as a deck project file and directory manifest`() {
+        val root = File.createTempFile("mdproj_manifest_", "").apply { delete(); mkdirs() }
+        try {
+            File(root, "intro.md").writeText("# Welcome")
+            val manifest = File(root, "deck.mdproj").apply {
+                writeText("""{ "name": "Mdproj Deck", "theme": "Nord Dark", "slides": ["intro.md"] }""")
+            }
+
+            assertTrue(DeckProjectManager.isProjectDirectory(root))
+
+            val fromFile = DeckProjectManager.readManifestProject(manifest)
+            assertEquals("Mdproj Deck", fromFile?.name)
+            assertEquals(listOf("intro.md"), fromFile?.slideFiles?.map { it.relativePath })
+
+            val fromDir = DeckProjectManager.loadProjectFromDirectory(root)
+            assertEquals("Mdproj Deck", fromDir.name)
+            assertEquals(listOf("intro.md"), fromDir.slideFiles.map { it.relativePath })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

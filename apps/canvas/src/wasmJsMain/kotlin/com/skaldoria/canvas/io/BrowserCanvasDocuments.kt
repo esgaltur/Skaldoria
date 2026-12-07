@@ -3,6 +3,7 @@ package com.skaldoria.canvas.io
 import com.skaldoria.canvas.model.CanvasDocument
 import com.skaldoria.canvas.state.CanvasState
 import com.skaldoria.platform.BrowserDocuments
+import com.skaldoria.platform.SkaldoriaFileFilters
 import com.skaldoria.platform.browserFailure
 import com.skaldoria.platform.confirmDiscard
 import com.skaldoria.work.BrowserSuiteWork
@@ -27,7 +28,7 @@ class BrowserCanvasDocuments : CanvasDocuments {
     }
     override fun requestOpen(state: CanvasState) {
         if (!confirmReplace(state)) return
-        BrowserDocuments.open(".canvas,.json", { file, text ->
+        BrowserDocuments.open(SkaldoriaFileFilters.CanvasOpen, { file, text ->
             scope.launch {
                 try { state.loadDocument(BrowserSuiteWork.run(SuiteJobs.canvasRead, text), file.getAbsolutePath()) }
                 catch (cancelled: CancellationException) { throw cancelled }

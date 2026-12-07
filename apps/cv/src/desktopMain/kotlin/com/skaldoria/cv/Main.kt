@@ -20,9 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.skaldoria.platform.DesktopFileDialogs
+import com.skaldoria.platform.SkaldoriaFileFilters
 import com.skaldoria.shared.ui.util.loadClasspathPainter
 import kotlinx.coroutines.delay
-import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 
@@ -214,30 +215,18 @@ fun main() = application {
     }
 }
 
-private fun chooseMarkdownToOpen(parent: Frame?): File? {
-    val dialog = FileDialog(parent, "Open Markdown CV", FileDialog.LOAD).apply {
-        file = "*.md"
-        isVisible = true
-    }
-    return dialog.file?.let { File(dialog.directory, it) }
-}
+private fun chooseMarkdownToOpen(parent: Frame?): File? =
+    DesktopFileDialogs.chooseOpenFile("Open Markdown CV", SkaldoriaFileFilters.Markdown, parent)
 
 /** Defaults the PDF beside the Markdown it came from, with the same base name. */
-private fun choosePdfToSave(parent: Frame?, current: File?): File? {
-    val dialog = FileDialog(parent, "Export CV as PDF", FileDialog.SAVE).apply {
-        directory = current?.parent
-        file = (current?.nameWithoutExtension ?: "cv") + ".pdf"
-        isVisible = true
-    }
-    val chosen = dialog.file ?: return null
-    val named = if (chosen.endsWith(".pdf", ignoreCase = true)) chosen else "$chosen.pdf"
-    return File(dialog.directory, named)
-}
+private fun choosePdfToSave(parent: Frame?, current: File?): File? =
+    DesktopFileDialogs.chooseSaveFile(
+        title = "Export CV as PDF",
+        suggestedName = (current?.nameWithoutExtension ?: "cv") + ".pdf",
+        filter = SkaldoriaFileFilters.Pdf,
+        parent = parent,
+        initialDirectory = current?.parent
+    )
 
-private fun chooseMarkdownToSave(parent: Frame?): File? {
-    val dialog = FileDialog(parent, "Save Markdown CV", FileDialog.SAVE).apply {
-        file = "cv.md"
-        isVisible = true
-    }
-    return dialog.file?.let { File(dialog.directory, it) }
-}
+private fun chooseMarkdownToSave(parent: Frame?): File? =
+    DesktopFileDialogs.chooseSaveFile("Save Markdown CV", "cv.md", SkaldoriaFileFilters.Markdown, parent)

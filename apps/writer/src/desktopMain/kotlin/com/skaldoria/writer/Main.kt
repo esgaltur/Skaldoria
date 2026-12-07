@@ -22,8 +22,9 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import com.skaldoria.platform.DesktopFileDialogs
+import com.skaldoria.platform.SkaldoriaFileFilters
 import com.skaldoria.shared.ui.util.loadClasspathPainter
-import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 
@@ -95,18 +96,8 @@ fun main() = application {
     }
 }
 
-private fun chooseMarkdownToOpen(parent: Frame?): File? {
-    val dialog = FileDialog(parent, "Open Markdown", FileDialog.LOAD).apply {
-        file = "*.md"
-        isVisible = true
-    }
-    return dialog.file?.let { File(dialog.directory, it) }
-}
+private fun chooseMarkdownToOpen(parent: Frame?): File? =
+    DesktopFileDialogs.chooseOpenFile("Open Markdown", SkaldoriaFileFilters.WriterOpen, parent)
 
-private fun chooseMarkdownToSave(parent: Frame?): File? {
-    val dialog = FileDialog(parent, "Save Markdown", FileDialog.SAVE).apply {
-        file = "untitled.md"
-        isVisible = true
-    }
-    return dialog.file?.let { File(dialog.directory, it) }
-}
+private fun chooseMarkdownToSave(parent: Frame?): File? =
+    DesktopFileDialogs.chooseSaveFile("Save Markdown", "untitled.md", SkaldoriaFileFilters.Markdown, parent)

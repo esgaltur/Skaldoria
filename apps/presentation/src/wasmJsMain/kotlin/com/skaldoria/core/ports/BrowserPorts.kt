@@ -32,7 +32,7 @@ private fun persistProject(root: String, entries: String, saved: () -> Unit, fai
 
 actual object DefaultFileDialogs : FileDialogs {
     override fun openFileOrProject(onChosen: (LocalFile) -> Unit) =
-        BrowserDocuments.open(".md,.markdown,.mdpres,.json", { file, _ -> onChosen(file) }, ::browserFailure)
+        BrowserDocuments.open(SkaldoriaFileFilters.StudioOpen, { file, _ -> onChosen(file) }, ::browserFailure)
     override fun saveMarkdownFile(currentPath: String?, content: String, onSaved: (String) -> Unit) =
         BrowserDocuments.save(currentPath, currentPath?.substringAfterLast('/') ?: "presentation.md", content,
             { onSaved(it.absolutePath) }, ::browserFailure)

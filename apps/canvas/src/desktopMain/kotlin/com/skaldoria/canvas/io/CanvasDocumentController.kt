@@ -3,11 +3,11 @@ package com.skaldoria.canvas.io
 import com.skaldoria.canvas.model.CanvasDocument
 import com.skaldoria.canvas.state.CanvasState
 import com.skaldoria.core.io.AtomicFileWriter
+import com.skaldoria.platform.DesktopFileDialogs
+import com.skaldoria.platform.SkaldoriaFileFilters
 import java.io.File
 import java.nio.charset.StandardCharsets
-import javax.swing.JFileChooser
 import javax.swing.JOptionPane
-import javax.swing.filechooser.FileNameExtensionFilter
 
 enum class DirtyDocumentChoice { Save, Discard, Cancel }
 
@@ -103,15 +103,18 @@ object AtomicCanvasDocumentStorage : CanvasDocumentStorage {
 }
 
 object SwingCanvasFileDialogs : CanvasFileDialogs {
-    override fun chooseSaveFile(suggestedName: String): File? {
-        val chooser = canvasChooser("Save Canvas Document").apply { selectedFile = File(suggestedName) }
-        return chooser.takeIf { it.showSaveDialog(null) == JFileChooser.APPROVE_OPTION }?.selectedFile
-    }
+    override fun chooseSaveFile(suggestedName: String): File? =
+        DesktopFileDialogs.chooseSaveFile(
+            title = "Save Canvas Document",
+            suggestedName = suggestedName,
+            filter = SkaldoriaFileFilters.CanvasSave
+        )
 
-    override fun chooseOpenFile(): File? {
-        val chooser = canvasChooser("Open Canvas Document")
-        return chooser.takeIf { it.showOpenDialog(null) == JFileChooser.APPROVE_OPTION }?.selectedFile
-    }
+    override fun chooseOpenFile(): File? =
+        DesktopFileDialogs.chooseOpenFile(
+            title = "Open Canvas Document",
+            filter = SkaldoriaFileFilters.CanvasOpen
+        )
 
     override fun confirmDirtyDocument(): DirtyDocumentChoice = when (
         JOptionPane.showConfirmDialog(
@@ -129,11 +132,6 @@ object SwingCanvasFileDialogs : CanvasFileDialogs {
 
     override fun showFailure(message: String) {
         JOptionPane.showMessageDialog(null, message, "Canvas File Error", JOptionPane.ERROR_MESSAGE)
-    }
-
-    private fun canvasChooser(title: String) = JFileChooser().apply {
-        dialogTitle = title
-        fileFilter = FileNameExtensionFilter("Skaldoria Canvas (*.canvas)", "canvas")
     }
 }
 

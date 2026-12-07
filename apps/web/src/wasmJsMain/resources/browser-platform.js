@@ -42,15 +42,83 @@
       window.__skaldoriaAssets.set(path, url);
     } else { imported(path, await file.text()); }
   };
+  const MIME_BY_EXT = {
+    '.md': 'text/markdown',
+    '.markdown': 'text/markdown',
+    '.txt': 'text/plain',
+    '.mdpres': 'application/json',
+    '.mdproj': 'application/json',
+    '.json': 'application/json',
+    '.canvas': 'application/json',
+    '.html': 'text/html',
+    '.htm': 'text/html',
+    '.pdf': 'application/pdf',
+    '.zip': 'application/zip',
+  };
+  const SAVE_TYPES_BY_EXT = {
+    '.md': { description: 'Markdown Files', extensions: ['.md', '.markdown'] },
+    '.markdown': { description: 'Markdown Files', extensions: ['.md', '.markdown'] },
+    '.canvas': { description: 'Skaldoria Canvas', extensions: ['.canvas'] },
+    '.mdpres': { description: 'Deck Project', extensions: ['.mdpres', '.mdproj', '.json'] },
+    '.mdproj': { description: 'Deck Project', extensions: ['.mdproj', '.mdpres', '.json'] },
+    '.json': { description: 'JSON Files', extensions: ['.json'] },
+    '.html': { description: 'HTML Presentation', extensions: ['.html', '.htm'] },
+    '.htm': { description: 'HTML Presentation', extensions: ['.html', '.htm'] },
+    '.txt': { description: 'Text Document', extensions: ['.txt'] },
+  };
+  const parseExtensions = raw => Array.from(new Set(
+    String(raw || '').split(',')
+      .map(token => token.trim().toLowerCase())
+      .filter(token => /^\.[a-z0-9]{1,16}$/.test(token))
+  ));
+  const groupAcceptByMime = extensions => {
+    const accept = {};
+    for (const ext of extensions) {
+      const mime = MIME_BY_EXT[ext] || 'text/plain';
+      (accept[mime] ||= []).push(ext);
+    }
+    return accept;
+  };
+  const buildOpenPickerOptions = (rawAccept, description) => {
+    const extensions = parseExtensions(rawAccept);
+    if (!extensions.length) return {};
+    const types = [{
+      description: description || 'Supported Files',
+      accept: groupAcceptByMime(extensions),
+    }];
+    const mdExts = extensions.filter(ext => ext === '.md' || ext === '.markdown');
+    const projExts = extensions.filter(ext => ext === '.mdpres' || ext === '.mdproj' || ext === '.json');
+    if (mdExts.length && projExts.length) {
+      types.push({ description: 'Markdown Files', accept: groupAcceptByMime(mdExts) });
+      types.push({ description: 'Deck Projects', accept: groupAcceptByMime(projExts) });
+    }
+    return { types, excludeAcceptAllOption: false };
+  };
+  const buildSavePickerOptions = name => {
+    const options = { suggestedName: name };
+    const dot = String(name || '').lastIndexOf('.');
+    if (dot <= 0) return options;
+    const spec = SAVE_TYPES_BY_EXT[name.slice(dot).toLowerCase()];
+    if (spec) {
+      options.types = [{ description: spec.description, accept: groupAcceptByMime(spec.extensions) }];
+      options.excludeAcceptAllOption = false;
+    }
+    return options;
+  };
   window.__skaldoriaAssets = new Map();
   window.skaldoriaFiles = {
     fail,
     readStorage(key) { try { return localStorage.getItem(key) || ''; } catch(e) { fail('Browser storage is unavailable: ' + e.message); return ''; } },
     writeStorage(key, value) { try { localStorage.setItem(key, value); } catch(e) { fail('Draft could not be saved. Download your work: ' + e.message); } },
-    async open(accept, opened, failed) {
+    async open(accept, description, opened, failed) {
+      if (typeof description === 'function') {
+        failed = opened;
+        opened = description;
+        description = '';
+      }
       try {
         if (window.showOpenFilePicker) {
-          const [handle] = await showOpenFilePicker();
+          const [handle] = await showOpenFilePicker(buildOpenPickerOptions(accept, description));
           const file = await handle.getFile(); const path = `files/${identity()}/${file.name}`;
           handles.set(path, handle); opened(path, await file.text());
         } else { input(accept, false, async files => {
@@ -82,7 +150,7 @@
       try {
         if (handles.has(path)) { chosen(path); return; }
         if (window.showSaveFilePicker) {
-          const handle = await showSaveFilePicker({suggestedName:name});
+          const handle = await showSaveFilePicker(buildSavePickerOptions(name));
           path = `files/${identity()}/${handle.name}`; handles.set(path,handle);
         } else { path = `downloads/${identity()}/${name}`; }
         chosen(path);
@@ -92,7 +160,7 @@
       try {
         let handle = handles.get(path);
         if (!handle && window.showSaveFilePicker && !path.startsWith('downloads/')) {
-          handle = await showSaveFilePicker({suggestedName:name});
+          handle = await showSaveFilePicker(buildSavePickerOptions(name));
           path = `files/${identity()}/${handle.name}`;
         }
         if (handle) {

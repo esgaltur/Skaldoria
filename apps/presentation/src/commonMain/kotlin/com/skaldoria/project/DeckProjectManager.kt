@@ -64,6 +64,9 @@ object DeckProjectManager {
         return project.takeIf { it.slideFiles.isNotEmpty() }
     }
 
+    private val JSON_MANIFEST_EXTENSIONS = setOf("json", "mdpres", "mdproj")
+    private val MANIFEST_FILENAMES = listOf("deck.mdpres", "deck.mdproj", "deck.json")
+
     /**
      * True when [dir] is a deck project directory: it carries a manifest, or a `slides/`
      * folder holding markdown. Selecting a folder is an explicit act, so a plain folder of
@@ -72,7 +75,7 @@ object DeckProjectManager {
      */
     fun isProjectDirectory(dir: File): Boolean {
         if (!dir.isDirectory) return false
-        if (File(dir, "deck.mdpres").isFile || File(dir, "deck.json").isFile) return true
+        if (MANIFEST_FILENAMES.any { File(dir, it).isFile }) return true
 
         val slidesDir = File(dir, "slides")
         return slidesDir.isDirectory &&
@@ -81,7 +84,7 @@ object DeckProjectManager {
     }
 
     /**
-     * Loads a project from a manifest file (.mdpres, .json, or .md index).
+     * Loads a project from a manifest file (.mdpres, .mdproj, .json, or .md index).
      *
      * @param allowDirectoryScan when the manifest declares no usable slides, adopt the
      *   sibling `.md` files instead. Appropriate when the user picked a *directory* and the
@@ -99,7 +102,7 @@ object DeckProjectManager {
         var themeName = "Nord Dark"
         var transition = SlideTransition.FADE
 
-        if (extension == "json" || extension == "mdpres") {
+        if (extension in JSON_MANIFEST_EXTENSIONS) {
             val manifest = Json.parseObject(text)
             manifest?.array("slides").orEmpty()
                 .filterIsInstance<Json.StringValue>()
@@ -169,8 +172,9 @@ object DeckProjectManager {
      * Loads a project from a directory scanning for slide markdown files.
      */
     fun loadProjectFromDirectory(dir: File): DeckProject {
-        val manifestFile = File(dir, "deck.mdpres").takeIf { it.exists() }
-            ?: File(dir, "deck.json").takeIf { it.exists() }
+        val manifestFile = MANIFEST_FILENAMES.firstNotNullOfOrNull { name ->
+            File(dir, name).takeIf { it.exists() }
+        }
 
         if (manifestFile != null) {
             return loadProjectFromManifest(manifestFile)

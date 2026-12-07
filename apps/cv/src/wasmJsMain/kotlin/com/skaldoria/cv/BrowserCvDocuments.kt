@@ -11,7 +11,7 @@ class BrowserCvDocuments(private val store: CvStore, private val scope: Coroutin
     private fun fail(message: String) = store.dispatch(CvEvent.FailureReported(message))
     fun open() {
         if (store.state.isDirty && !confirmDiscard()) return
-        BrowserDocuments.open(".md,.markdown", { file, source -> store.dispatch(CvEvent.DocumentOpened(file, source)) }, ::fail)
+        BrowserDocuments.open(SkaldoriaFileFilters.Markdown, { file, source -> store.dispatch(CvEvent.DocumentOpened(file, source)) }, ::fail)
     }
     fun save(saveAs: Boolean = false) {
         val state = store.state

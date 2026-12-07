@@ -5,7 +5,7 @@ import com.skaldoria.platform.*
 class BrowserWriterDocuments(private val state: WriterState) {
     fun open() {
         if (state.isDirty && !confirmDiscard()) return
-        BrowserDocuments.open(".md,.markdown,.txt", state::load, state::reportError)
+        BrowserDocuments.open(SkaldoriaFileFilters.WriterOpen, state::load, state::reportError)
     }
     fun save() {
         val snapshot = state.text

@@ -7,8 +7,8 @@ import kotlin.io.encoding.Base64
 /** Browser operations complete only after their asynchronous file operation has succeeded. */
 object BrowserDocuments {
     fun copy(text: String, onCopied: () -> Unit, onError: (String) -> Unit): Unit = copyToClipboard(text, onCopied, onError)
-    fun open(accept: String, onOpened: (LocalFile, String) -> Unit, onError: (String) -> Unit) {
-        pickFile(accept, { path, text -> onOpened(BrowserFiles.import(path, text), text) }, onError)
+    fun open(filter: FileTypeFilter, onOpened: (LocalFile, String) -> Unit, onError: (String) -> Unit) {
+        pickFile(filter.browserAccept(), filter.description, { path, text -> onOpened(BrowserFiles.import(path, text), text) }, onError)
     }
     fun openProject(onOpened: (LocalFile) -> Unit, onError: (String) -> Unit) {
         pickProject({ path, text -> BrowserFiles.import(path, text) }, { path -> onOpened(LocalFile(path)) }, onError)
@@ -26,8 +26,8 @@ object BrowserDocuments {
     fun preference(key: String, value: String) = writeStorage("skaldoria.$key", value)
 }
 
-private fun pickFile(accept: String, opened: (String, String) -> Unit, failed: (String) -> Unit): Unit =
-    js("window.skaldoriaFiles.open(accept, opened, failed)")
+private fun pickFile(accept: String, description: String, opened: (String, String) -> Unit, failed: (String) -> Unit): Unit =
+    js("window.skaldoriaFiles.open(accept, description, opened, failed)")
 private fun copyToClipboard(text: String, copied: () -> Unit, failed: (String) -> Unit): Unit =
     js("{ navigator.clipboard.writeText(text).then(copied).catch(e => failed(e.message)); }")
 private fun pickProject(imported: (String, String) -> Unit, opened: (String) -> Unit, failed: (String) -> Unit): Unit =

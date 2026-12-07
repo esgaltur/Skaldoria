@@ -3,11 +3,11 @@ package com.skaldoria.export
 import com.skaldoria.core.io.AtomicFileWriter
 import com.skaldoria.core.ports.PrintableDeckSource
 import com.skaldoria.markdown.models.Slide
+import com.skaldoria.platform.DesktopFileDialogs
+import com.skaldoria.platform.SkaldoriaFileFilters
 import com.skaldoria.state.PresentationState
 import com.skaldoria.theme.PresentationTheme
 import java.awt.Desktop
-import java.awt.FileDialog
-import java.awt.Frame
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -40,16 +40,15 @@ actual object DeckExporter {
      *   yourself if you touch Compose state.
      */
     actual fun exportPdf(state: PresentationState, onSaved: (File) -> Unit, onFailed: (String) -> Unit) {
-        val dialog = FileDialog(null as Frame?, "Export Presentation as PDF", FileDialog.SAVE)
-        dialog.file = "presentation_deck.pdf"
-        dialog.isVisible = true
-
-        val dir = dialog.directory
-        val filename = dialog.file
-        if (dir != null && filename != null) {
-            // Snapshot what the background job needs before leaving the UI thread.
-            exportScope.launch { reportingFailure("PDF export", onFailed) { exportPdfTo(dir, filename, state, onSaved) } }
-        }
+        val target = DesktopFileDialogs.chooseSaveFile(
+            title = "Export Presentation as PDF",
+            suggestedName = "presentation_deck.pdf",
+            filter = SkaldoriaFileFilters.Pdf
+        ) ?: return
+        val dir = target.parent ?: return
+        val filename = target.name
+        // Snapshot what the background job needs before leaving the UI thread.
+        exportScope.launch { reportingFailure("PDF export", onFailed) { exportPdfTo(dir, filename, state, onSaved) } }
     }
 
     /**
@@ -152,20 +151,16 @@ actual object DeckExporter {
      * @param onFailed invoked on the IO thread with a user-facing message if the export fails.
      */
     fun exportHtmlDeck(source: PrintableDeckSource, onSaved: (File) -> Unit, onFailed: (String) -> Unit) {
-        val dialog = FileDialog(null as Frame?, "Export Presentation as HTML Deck", FileDialog.SAVE)
-        dialog.file = "presentation.html"
-        dialog.isVisible = true
-
-        val dir = dialog.directory
-        val filename = dialog.file
-        if (dir != null && filename != null) {
-            val target = File(dir, if (filename.endsWith(".html", ignoreCase = true)) filename else "$filename.html")
-            val snapshot = DeckSnapshot(source.currentTheme, source.slides, source.deckBaseDir)
-            exportScope.launch {
-                reportingFailure("HTML export", onFailed) {
-                    AtomicFileWriter.write(target, SlideshowHtml.generate(snapshot))
-                    onSaved(target)
-                }
+        val target = DesktopFileDialogs.chooseSaveFile(
+            title = "Export Presentation as HTML Deck",
+            suggestedName = "presentation.html",
+            filter = SkaldoriaFileFilters.Html
+        ) ?: return
+        val snapshot = DeckSnapshot(source.currentTheme, source.slides, source.deckBaseDir)
+        exportScope.launch {
+            reportingFailure("HTML export", onFailed) {
+                AtomicFileWriter.write(target, SlideshowHtml.generate(snapshot))
+                onSaved(target)
             }
         }
     }
@@ -187,22 +182,18 @@ actual object DeckExporter {
      * @param onFailed invoked on the IO thread with a user-facing message if the export fails.
      */
     actual fun exportImageBundleZip(state: PresentationState, onSaved: (File) -> Unit, onFailed: (String) -> Unit) {
-        val dialog = FileDialog(null as Frame?, "Export Slide Images as ZIP", FileDialog.SAVE)
-        dialog.file = "skaldoria_slides.zip"
-        dialog.isVisible = true
-
-        val dir = dialog.directory
-        val filename = dialog.file
-        if (dir != null && filename != null) {
-            val target = File(dir, if (filename.endsWith(".zip", ignoreCase = true)) filename else "$filename.zip")
-            val slides = state.slides
-            val theme = state.currentTheme
-            val baseDir = state.deckBaseDir
-            exportScope.launch {
-                reportingFailure("Image export", onFailed) {
-                    writeImageBundle(target, slides, theme, baseDir)
-                    onSaved(target)
-                }
+        val target = DesktopFileDialogs.chooseSaveFile(
+            title = "Export Slide Images as ZIP",
+            suggestedName = "skaldoria_slides.zip",
+            filter = SkaldoriaFileFilters.Zip
+        ) ?: return
+        val slides = state.slides
+        val theme = state.currentTheme
+        val baseDir = state.deckBaseDir
+        exportScope.launch {
+            reportingFailure("Image export", onFailed) {
+                writeImageBundle(target, slides, theme, baseDir)
+                onSaved(target)
             }
         }
     }

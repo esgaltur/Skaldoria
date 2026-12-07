@@ -6,9 +6,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onKeyEvent
 import com.skaldoria.canvas.CanvasWindowContent
 import com.skaldoria.canvas.handleKeyEvent
+import com.skaldoria.canvas.handleShortcutKey
 import com.skaldoria.core.presentation.DeckSurface
 import com.skaldoria.cv.*
 import com.skaldoria.export.BrowserDeckExports
@@ -44,7 +46,13 @@ fun SuiteWorkspace() {
                 "project" -> BrowserDocuments.openProject(state::openPath) { session.error = it }
                 "audience" -> if (!audience.toggle()) session.error = "Allow popups to open the audience window."
                 "fullscreen" -> toggleBrowserFullscreen()
-            } }
+            } },
+            canvasKey = { code, isKeyDown, isCommand, isShift ->
+                val key = mapDomCodeToComposeKey(code)
+                if (routing.tool == SuiteTool.Canvas && key != null) {
+                    session.canvas.handleShortcutKey(key, isKeyDown, isCommand, isShift)
+                } else false
+            }
         )
         onDispose { routing.dispose(); audience.dispose(); session.dispose(); BrowserDeckExports.dispose(); uninstallSuiteHooks() }
     }
@@ -120,21 +128,64 @@ fun SuiteWorkspace() {
 }
 
 
-private fun installSuiteHooks(loaded: (String, String) -> Unit, step: (Int) -> Unit, goTo: (Int) -> Unit, error: (String) -> Unit, action: (String) -> Unit): Unit = js("""{
+private fun mapDomCodeToComposeKey(code: String): Key? = when (code) {
+    "KeyD" -> Key.D
+    "KeyZ" -> Key.Z
+    "KeyY" -> Key.Y
+    "KeyA" -> Key.A
+    "KeyV" -> Key.V
+    "KeyC" -> Key.C
+    "KeyH" -> Key.H
+    "ArrowLeft" -> Key.DirectionLeft
+    "ArrowRight" -> Key.DirectionRight
+    "ArrowUp" -> Key.DirectionUp
+    "ArrowDown" -> Key.DirectionDown
+    "Delete" -> Key.Delete
+    "Backspace" -> Key.Backspace
+    "Enter", "NumpadEnter" -> Key.Enter
+    "Escape" -> Key.Escape
+    "Space" -> Key.Spacebar
+    "F5" -> Key.F5
+    "PageUp" -> Key.PageUp
+    "PageDown" -> Key.PageDown
+    "Home" -> Key.MoveHome
+    "End" -> Key.MoveEnd
+    else -> null
+}
+
+private fun installSuiteHooks(
+    loaded: (String, String) -> Unit,
+    step: (Int) -> Unit,
+    goTo: (Int) -> Unit,
+    error: (String) -> Unit,
+    action: (String) -> Unit,
+    canvasKey: (String, Boolean, Boolean, Boolean) -> Boolean
+): Unit = js("""{
     window.__skaldoriaLoadMarkdown = loaded; window.__skaldoriaStepSlide=step; window.__skaldoriaError=error;
     window.__skaldoriaGotoSlide=goTo;
     window.__skaldoriaSuiteAction = action;
     if (window.__skaldoriaPendingError) { error(window.__skaldoriaPendingError); window.__skaldoriaPendingError=''; }
     const input=document.getElementById('skaldoria-file-input');
     input.onchange=async()=>{ try { if(input.files[0]) loaded(await input.files[0].text(),input.files[0].name); }catch(e){error(e.message);} };
-    window.__skaldoriaDrop=async e=>{e.preventDefault(); try { const f=e.dataTransfer.files[0]; if(f) loaded(await f.text(),f.name); }catch(err){error(err.message);} };
-    window.__skaldoriaDrag=e=>e.preventDefault();
-    addEventListener('drop',window.__skaldoriaDrop); addEventListener('dragover',window.__skaldoriaDrag);
+    window.__skaldoriaDrop=async e=>{if(document.documentElement.dataset.view!=='app')return; e.preventDefault(); try { const f=e.dataTransfer.files[0]; if(f) loaded(await f.text(),f.name); }catch(err){error(err.message);} };
+    window.__skaldoriaDrag=e=>{if(document.documentElement.dataset.view==='app') e.preventDefault();};
+    window.__skaldoriaContextMenu=e=>{if(document.documentElement.dataset.view==='app' && document.body.dataset.tool==='canvas' && e.target.closest('#skaldoria-root')) e.preventDefault();};
+    const makeCanvasKey = (isDown) => (e) => {
+        if (document.documentElement.dataset.view !== 'app' || document.body.dataset.tool !== 'canvas') return;
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement) return;
+        if (canvasKey(e.code || '', isDown, !!(e.ctrlKey || e.metaKey), !!e.shiftKey)) e.preventDefault();
+    };
+    window.__skaldoriaCanvasKeyDown = makeCanvasKey(true);
+    window.__skaldoriaCanvasKeyUp = makeCanvasKey(false);
+    addEventListener('drop',window.__skaldoriaDrop); addEventListener('dragover',window.__skaldoriaDrag); addEventListener('contextmenu',window.__skaldoriaContextMenu);
+    addEventListener('keydown',window.__skaldoriaCanvasKeyDown); addEventListener('keyup',window.__skaldoriaCanvasKeyUp);
     window.__skaldoriaHash=()=>{ const m=location.hash.match(/slide=(\d+)/); if(m) window.__skaldoriaGotoSlide?.(Number(m[1])-1); };
     addEventListener('hashchange',window.__skaldoriaHash);
 }""")
 private fun uninstallSuiteHooks(): Unit = js("""{
-    removeEventListener('drop',window.__skaldoriaDrop); removeEventListener('dragover',window.__skaldoriaDrag);
+    removeEventListener('drop',window.__skaldoriaDrop); removeEventListener('dragover',window.__skaldoriaDrag); removeEventListener('contextmenu',window.__skaldoriaContextMenu);
+    removeEventListener('keydown',window.__skaldoriaCanvasKeyDown); removeEventListener('keyup',window.__skaldoriaCanvasKeyUp);
     removeEventListener('hashchange',window.__skaldoriaHash);
 }""")
 internal fun toggleBrowserFullscreen(): Unit = js("""{
