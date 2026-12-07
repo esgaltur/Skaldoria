@@ -7,9 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-01
+## [1.4.0] - 2026-12-07
 
 ### Added
+- **Native UML Class, ER crow's-foot, and State Mermaid diagrams.** `classDiagram` renders
+  three-compartment UML class boxes with hollow triangles, filled/hollow diamonds, and open
+  arrows; `erDiagram` renders entity tables with `PK`/`FK`/`UK` badges and crow's-foot
+  cardinality at both ends; `stateDiagram-v2` renders solid initial dots, terminal bullseyes,
+  choice diamonds, and fork/join bars. Also supports `state`, `class`, `er`, and `gantt` fenced
+  code-block synonyms in Studio and Writer.
+- **Whimsical-style Canvas editing.** Double-click inline text editing with live Markdown
+  formatting, floating node inspector (shape, accent color, actions), right-click context menu,
+  and a collapsible Markdown source drawer synced live with the canvas.
+- **File dialog extension filtering across desktop and web.** Open and Save dialogs in Studio,
+  Writer, Canvas, and CV now filter to relevant formats (`.md`, `.markdown`, `.mdpres`,
+  `.mdproj`, `.json`, `.png`, `.svg`, `.pdf`, `.html`).
+- **Markdown syntax guide & pure Kotlin/Wasm site shell (`:skaldoria-site`).** Added a full
+  Presentations and CV syntax guide at `/guide/` and migrated the landing page, app switcher,
+  and guide controls to a lightweight Kotlin/Wasm DOM shell without booting Compose/Skiko.
+- **Google sign-in and Account management (`/account/`).** Optional same-origin Rust accounts
+  service (`services/accounts`) with an account page (`apps/account`) for viewing sessions,
+  exporting data, and deleting accounts.
 - **The whole suite runs in the browser.** Studio, Writer, Canvas and CV share one page with an
   app switcher. Drafts persist in browser storage across switching apps and reloading. Canvas
   compilation and CV PDF generation run off the UI thread in an Offthread Wasm worker.

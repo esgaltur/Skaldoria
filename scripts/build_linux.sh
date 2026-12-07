@@ -82,7 +82,18 @@ done
 
 cd "${PROJECT_ROOT}"
 
-BUILD_VERSION="$(./gradlew -q printVersion --console=plain | awk '/^[0-9]+\.[0-9]+\.[0-9]+/ { value=$0 } END { gsub(/[[:space:]]/, "", value); print value }')"
+# Prefer a Linux JDK 25 under ~/.jdks/temurin-25 when present so Gradle finds Java 25 in WSL
+# without overriding gradle.properties' Windows path.
+if [[ -x "${HOME}/.jdks/temurin-25/bin/java" ]]; then
+    export JAVA_HOME="${HOME}/.jdks/temurin-25"
+    export PATH="${JAVA_HOME}/bin:${PATH}"
+fi
+JAVA_TOOLCHAIN_ARGS=()
+if [[ -n "${JAVA_HOME:-}" ]]; then
+    JAVA_TOOLCHAIN_ARGS=("-Porg.gradle.java.installations.paths=${JAVA_HOME}")
+fi
+
+BUILD_VERSION="$(./gradlew -q printVersion "${JAVA_TOOLCHAIN_ARGS[@]}" --console=plain | awk '/^[0-9]+\.[0-9]+\.[0-9]+/ { value=$0 } END { gsub(/[[:space:]]/, "", value); print value }')"
 [[ -n "${BUILD_VERSION}" ]] || { echo "Error: Gradle did not report the project version." >&2; exit 1; }
 VERSION="${VERSION:-${BUILD_VERSION}}"
 if [[ "${VERSION}" != "${BUILD_VERSION}" ]]; then
@@ -135,7 +146,7 @@ echo "Preparing clean Linux build outputs..."
     :skaldoria-writer:clean \
     :skaldoria-canvas:clean \
     :skaldoria-cv:clean \
-    "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
+    "${JAVA_TOOLCHAIN_ARGS[@]}" "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
 
 if [[ "${SKIP_TESTS}" == false ]]; then
     echo
@@ -149,12 +160,13 @@ if [[ "${SKIP_TESTS}" == false ]]; then
         :skaldoria-presentation:desktopTest \
         :skaldoria-markdown:jvmTest \
         :skaldoria-markdown:wasmJsNodeTest \
+        :skaldoria-platform:desktopTest \
         :skaldoria-shared-ui:desktopTest \
         :skaldoria-writer:desktopTest \
         :skaldoria-canvas:desktopTest \
-        :skaldoria-cv-core:test \
+        :skaldoria-cv-core:jvmTest \
         :skaldoria-cv:desktopTest \
-        -PwarningsAsErrors "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain "${RENDER_ARGS[@]}"
+        -PwarningsAsErrors "${JAVA_TOOLCHAIN_ARGS[@]}" "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain "${RENDER_ARGS[@]}"
     ./gradlew \
         :skaldoria-presentation:compileKotlinDesktop \
         :skaldoria-presentation:compileTestKotlinDesktop \
@@ -168,11 +180,11 @@ if [[ "${SKIP_TESTS}" == false ]]; then
         :skaldoria-writer:compileTestKotlinDesktop \
         :skaldoria-canvas:compileKotlinDesktop \
         :skaldoria-canvas:compileTestKotlinDesktop \
-        :skaldoria-cv-core:compileKotlin \
-        :skaldoria-cv-core:compileTestKotlin \
+        :skaldoria-cv-core:compileKotlinJvm \
+        :skaldoria-cv-core:compileTestKotlinJvm \
         :skaldoria-cv:compileKotlinDesktop \
         :skaldoria-cv:compileTestKotlinDesktop \
-        -PwarningsAsErrors "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
+        -PwarningsAsErrors "${JAVA_TOOLCHAIN_ARGS[@]}" "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
 else
     echo
     echo "[1/4] Verification skipped by request."
@@ -200,7 +212,7 @@ if [[ "${SKIP_INSTALLERS}" == false ]]; then
         echo "  -> RPM installers skipped: install 'rpm' in WSL to enable them."
     fi
 fi
-./gradlew "${GRADLE_TASKS[@]}" -PwarningsAsErrors "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
+./gradlew "${GRADLE_TASKS[@]}" -PwarningsAsErrors "${JAVA_TOOLCHAIN_ARGS[@]}" "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
 
 # jpackage formats share temporary runtime inputs. Build each installer format in a separate
 # Gradle invocation so one format cannot clean files still needed by another.
@@ -210,7 +222,7 @@ if [[ "${BUILD_DEB}" == true ]]; then
         IFS='|' read -r module _ _ <<< "${app}"
         DEB_TASKS+=(":${module}:packageDeb")
     done
-    ./gradlew "${DEB_TASKS[@]}" -PwarningsAsErrors "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
+    ./gradlew "${DEB_TASKS[@]}" -PwarningsAsErrors "${JAVA_TOOLCHAIN_ARGS[@]}" "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
 fi
 if [[ "${BUILD_RPM}" == true ]]; then
     RPM_TASKS=()
@@ -218,7 +230,7 @@ if [[ "${BUILD_RPM}" == true ]]; then
         IFS='|' read -r module _ _ <<< "${app}"
         RPM_TASKS+=(":${module}:packageRpm")
     done
-    ./gradlew "${RPM_TASKS[@]}" -PwarningsAsErrors "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
+    ./gradlew "${RPM_TASKS[@]}" -PwarningsAsErrors "${JAVA_TOOLCHAIN_ARGS[@]}" "-PreleaseBuildRoot=${RELEASE_BUILD_ROOT}" --no-daemon --console=plain
 fi
 
 copy_latest() {
