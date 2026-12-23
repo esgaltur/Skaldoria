@@ -10,6 +10,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -31,7 +32,9 @@ import com.skaldoria.canvas.io.defaultCanvasDocuments
 import com.skaldoria.canvas.model.CanvasNode
 import com.skaldoria.canvas.state.CanvasState
 import com.skaldoria.canvas.state.CanvasTool
+import com.skaldoria.platform.LocalFile
 import com.skaldoria.theme.PresentationTheme
+import com.skaldoria.ui.components.LocalDeckBaseDir
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -124,21 +127,7 @@ fun CanvasWorkspace(
             .background(theme.background)
             .onSizeChanged {
                 canvasSize = Size(it.width.toFloat(), it.height.toFloat())
-            }
-            .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { event ->
-                if (state.presentation != null) return@onPointerEvent
-                val change = event.changes.firstOrNull() ?: return@onPointerEvent
-                val scrollDelta = change.scrollDelta
-                val isZoom = event.keyboardModifiers.isCtrlPressed ||
-                    event.keyboardModifiers.isMetaPressed
-                val isShift = event.keyboardModifiers.isShiftPressed
-
-                if (isZoom) {
-                    state.zoomFromWheel(scrollDelta.y, change.position.toCanvasPoint())
-                } else {
-                    state.panFromWheel(scrollDelta.toCanvasPoint(), horizontal = isShift)
-                }
-                event.changes.forEach { it.consume() }
+                state.viewportSize = canvasSize
             }
             .pointerInput(effectiveTool, presentation) {
                 if (presentation != null) return@pointerInput
@@ -241,60 +230,118 @@ fun CanvasWorkspace(
                 )
             }
     ) {
-        // Layer 1: Infinite Coordinate Background Grid
-        if (presentation == null) {
-            CanvasBackgroundGrid(
-                viewport = state.viewport,
-                theme = theme
-            )
-        }
+        // The board surface: grid, edges and cards, with wheel and touch navigation attached
+        // here rather than on the outer box — the floating chrome below is composed after
+        // (on top), so a tap on a toolbar button is never claimed as a pan, and the wheel
+        // over the Markdown drawer scrolls its text instead of moving the board.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { event ->
+                    if (state.presentation != null) return@onPointerEvent
+                    val change = event.changes.firstOrNull() ?: return@onPointerEvent
+                    // Raw wheel units differ per platform (desktop: notches; web: browser
+                    // pixels or lines). Normalize before the notch-tuned pan/zoom math.
+                    val rawDelta = event.changes.fold(Offset.Zero) { acc, c -> acc + c.scrollDelta }
+                    val scrollDelta = normalizeWheelDelta(rawDelta)
+                    val isZoom = event.keyboardModifiers.isCtrlPressed ||
+                        event.keyboardModifiers.isMetaPressed
+                    val isShift = event.keyboardModifiers.isShiftPressed
 
-        // Layer 2: Graph Connections & Edges
-        val visibleEdges = remember(state.edges, state.nodes, state.viewport, canvasSize) {
-            state.getVisibleEdges(canvasSize.width, canvasSize.height)
-        }
-        CanvasEdgeRenderer(
-            state = state,
-            edges = visibleEdges,
-            theme = theme
-        )
-
-        // Layer 3: Virtualized Spatial Cards (Viewport Culled for 60fps)
-        val visibleNodes = remember(state.nodes, state.viewport, canvasSize) {
-            state.getVisibleNodes(canvasSize.width, canvasSize.height)
-        }
-
-        visibleNodes
-            .sortedWith(compareBy<CanvasNode> { it.id in state.selectedNodeIds }.thenBy { it.zIndex })
-            .forEach { node ->
-                key(node.id) {
-                    // The presented card stands out; the rest recede but stay visible as context.
-                    val receded = presentation?.currentNodeId?.let { it != node.id } == true
-                    CanvasNodeCard(
-                        node = node,
-                        state = state,
-                        theme = theme,
-                        alpha = if (receded) 0.35f else 1f,
-                        onSecondaryClick = { screenPos ->
-                            contextMenuTarget = CanvasContextMenuTarget.Node(screenPos, node.id)
+                    if (isZoom) {
+                        state.zoomFromWheel(scrollDelta.y, change.position.toCanvasPoint())
+                    } else {
+                        state.panFromWheel(scrollDelta.toCanvasPoint(), horizontal = isShift)
+                    }
+                    event.changes.forEach { it.consume() }
+                }
+                .pointerInput(presentation) {
+                    if (presentation != null) return@pointerInput
+                    detectCanvasTouchGestures(
+                        hitsNode = { pos ->
+                            state.findNodeAt(state.viewport.screenToCanvas(pos.toCanvasPoint())) != null
                         },
-                        onInteract = {
+                        onPan = { delta -> state.panBy(delta.toCanvasPoint()) },
+                        onZoom = { factor, focal -> state.zoomAt(factor, focal.toCanvasPoint()) },
+                        onTap = { tapPos ->
                             contextMenuTarget = null
-                            if (state.sourceDrawerNodeId == null) {
-                                runCatching { workspaceFocusRequester.requestFocus() }
+                            val clickedEdge = state.findEdgeAt(tapPos.toCanvasPoint())
+                            if (clickedEdge != null) {
+                                state.selectEdge(clickedEdge.id)
+                            } else {
+                                state.clearSelection()
                             }
-                            if (state.editingNodeId != null && state.editingNodeId != node.id) {
-                                state.editingNodeId = null
-                            }
-                        },
-                        onFinishEditing = {
                             runCatching { workspaceFocusRequester.requestFocus() }
-                            state.editingNodeId = null
                         },
-                        inlineEditorController = inlineEditorController
+                        onDoubleTap = { tapPos ->
+                            contextMenuTarget = null
+                            val canvasPos = state.viewport.screenToCanvas(tapPos.toCanvasPoint())
+                            state.addNode(canvasPos, startEditing = true)
+                        }
                     )
                 }
+        ) {
+            // Layer 1: Infinite Coordinate Background Grid
+            if (presentation == null) {
+                CanvasBackgroundGrid(
+                    viewport = state.viewport,
+                    theme = theme
+                )
             }
+
+            // Layer 2: Graph Connections & Edges
+            val visibleEdges = remember(state.edges, state.nodes, state.viewport, canvasSize) {
+                state.getVisibleEdges(canvasSize.width, canvasSize.height)
+            }
+            CanvasEdgeRenderer(
+                state = state,
+                edges = visibleEdges,
+                theme = theme
+            )
+
+            // Layer 3: Virtualized Spatial Cards (Viewport Culled for 60fps)
+            val visibleNodes = remember(state.nodes, state.viewport, canvasSize) {
+                state.getVisibleNodes(canvasSize.width, canvasSize.height)
+            }
+
+            // Relative image paths in a card resolve against the folder of the open `.canvas`.
+            val imageBaseDir = remember(state.currentFilePath) {
+                state.currentFilePath?.let { LocalFile(it).getParentFile() }
+            }
+            CompositionLocalProvider(LocalDeckBaseDir provides imageBaseDir) {
+                visibleNodes
+                    .sortedWith(compareBy<CanvasNode> { it.id in state.selectedNodeIds }.thenBy { it.zIndex })
+                    .forEach { node ->
+                        key(node.id) {
+                            // The presented card stands out; the rest recede but stay visible as context.
+                            val receded = presentation?.currentNodeId?.let { it != node.id } == true
+                            CanvasNodeCard(
+                                node = node,
+                                state = state,
+                                theme = theme,
+                                alpha = if (receded) 0.35f else 1f,
+                                onSecondaryClick = { screenPos ->
+                                    contextMenuTarget = CanvasContextMenuTarget.Node(screenPos, node.id)
+                                },
+                                onInteract = {
+                                    contextMenuTarget = null
+                                    if (state.sourceDrawerNodeId == null) {
+                                        runCatching { workspaceFocusRequester.requestFocus() }
+                                    }
+                                    if (state.editingNodeId != null && state.editingNodeId != node.id) {
+                                        state.editingNodeId = null
+                                    }
+                                },
+                                onFinishEditing = {
+                                    runCatching { workspaceFocusRequester.requestFocus() }
+                                    state.editingNodeId = null
+                                },
+                                inlineEditorController = inlineEditorController
+                            )
+                        }
+                    }
+            }
+        }
 
         if (presentation != null) {
             CanvasPresentationLayer(presentation, state, canvasSize, theme)

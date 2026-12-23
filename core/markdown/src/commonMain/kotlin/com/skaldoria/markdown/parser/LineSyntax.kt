@@ -25,8 +25,22 @@ package com.skaldoria.markdown.parser
  */
 data class HeadingInfo(val level: Int, val text: String, val textStart: Int)
 
-/** A CommonMark list item and the text following its marker. */
-data class ListItemInfo(val text: String, val isOrdered: Boolean)
+/**
+ * A CommonMark list item and the text following its marker.
+ *
+ * [text] is the body verbatim, a GFM task marker included — the CV dialect renders it as
+ * written. [content] is what a task-aware renderer shows: the body with the marker removed.
+ * They are equal for a plain item.
+ */
+data class ListItemInfo(
+    val text: String,
+    val isOrdered: Boolean,
+    /** GFM task state: null for a plain item, false for `[ ]`, true for `[x]` / `[X]`. */
+    val checked: Boolean? = null,
+    /** Nesting level: one per two columns of indent, a tab counting as two columns. */
+    val depth: Int = 0,
+    val content: String = text
+)
 
 object HeadingRules {
 
@@ -59,18 +73,51 @@ object ListRules {
     private val BULLET = Regex("""^[-*+]\s+(.+)$""")
     private val NUMBERED = Regex("""^\d+\.\s+(.+)$""")
 
+    /**
+     * A GFM task marker: `[ ]`, `[x]` or `[X]`, then whitespace (or the end of the item)
+     * before any content. `[x]done` without the space is prose, as in GFM.
+     */
+    private val TASK_MARKER = Regex("""^\[([ xX])\](?:\s+(.*))?$""")
+
     fun listItem(line: String): ListItemInfo? {
         val text = line.trimStart()
         val first = text.firstOrNull() ?: return null
         if (first != '-' && first != '*' && first != '+' && !first.isDigit()) return null
 
-        BULLET.matchEntire(text)?.let {
-            return ListItemInfo(text = it.groupValues[1].trim(), isOrdered = false)
+        val bullet = BULLET.matchEntire(text)
+        val match = bullet ?: NUMBERED.matchEntire(text) ?: return null
+        val body = match.groupValues[1].trim()
+        val depth = indentDepth(line)
+
+        val task = TASK_MARKER.matchEntire(body)
+        return if (task != null) {
+            ListItemInfo(
+                text = body,
+                isOrdered = bullet == null,
+                checked = task.groupValues[1] != " ",
+                depth = depth,
+                content = task.groupValues[2].trim()
+            )
+        } else {
+            ListItemInfo(text = body, isOrdered = bullet == null, depth = depth)
         }
-        NUMBERED.matchEntire(text)?.let {
-            return ListItemInfo(text = it.groupValues[1].trim(), isOrdered = true)
+    }
+
+    /**
+     * Nesting policy: one level per two columns of leading whitespace, a tab counting as two.
+     * Two spaces is what markdown editors (and this app's own list continuation) indent by;
+     * a deeper indent nests further rather than being mistaken for code.
+     */
+    private fun indentDepth(line: String): Int {
+        var columns = 0
+        for (ch in line) {
+            when (ch) {
+                ' ' -> columns += 1
+                '\t' -> columns += 2
+                else -> return columns / 2
+            }
         }
-        return null
+        return columns / 2
     }
 }
 

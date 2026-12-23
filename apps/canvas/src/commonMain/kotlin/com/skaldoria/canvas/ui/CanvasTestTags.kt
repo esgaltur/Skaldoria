@@ -18,8 +18,10 @@ object CanvasTestTags {
     const val MarkdownDrawerInput = "canvas-markdown-drawer-input"
     const val MarkdownDrawerClose = "canvas-markdown-drawer-close"
     const val ContextMenu = "canvas-context-menu"
+    const val ZoomReset = "canvas-zoom-reset"
 
     fun node(nodeId: String): String = "canvas-node-$nodeId"
+    fun taskCheckbox(nodeId: String, taskIndex: Int): String = "canvas-task-$nodeId-$taskIndex"
     fun nodeEditor(nodeId: String): String = "canvas-node-editor-$nodeId"
     fun nodeInlineInput(nodeId: String): String = "canvas-node-inline-input-$nodeId"
     fun port(nodeId: String, portName: String): String = "canvas-port-$nodeId-${portName.lowercase()}"

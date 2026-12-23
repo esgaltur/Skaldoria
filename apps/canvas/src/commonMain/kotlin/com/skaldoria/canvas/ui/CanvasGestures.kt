@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToDown
@@ -97,6 +98,15 @@ suspend fun PointerInputScope.detectCanvasGestures(
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.id == pointerId }
             if (change == null) {
+                if (isDragging) onDragCancel?.invoke()
+                break
+            }
+
+            // A handler in an earlier pass claimed this change — the board's two-finger
+            // pinch taking over from a card drag. The gesture is no longer ours. Scroll is
+            // excluded: the workspace consumes every wheel event, and scrolling past a card
+            // must not cancel a drag in progress.
+            if (change.isConsumed && event.type != PointerEventType.Scroll) {
                 if (isDragging) onDragCancel?.invoke()
                 break
             }

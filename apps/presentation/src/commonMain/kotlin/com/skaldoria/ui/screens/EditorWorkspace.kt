@@ -65,11 +65,8 @@ fun EditorWorkspace(
         )
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(state.currentTheme.background)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        AmbientBackdrop(state.currentTheme)
         Column(modifier = Modifier.fillMaxSize()) {
             // Top App Bar
             TopBar(state = state)
@@ -87,9 +84,7 @@ fun EditorWorkspace(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(state.currentTheme.surface)
-                        .border(1.dp, state.currentTheme.cardBorder, RoundedCornerShape(12.dp))
+                        .glassSurface(state.currentTheme, RoundedCornerShape(14.dp))
                         .padding(16.dp)
                 ) {
                     // Editor Header Bar
@@ -292,9 +287,7 @@ fun EditorWorkspace(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth(0.95f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(state.currentTheme.surface)
-                            .border(1.dp, state.currentTheme.cardBorder, RoundedCornerShape(10.dp))
+                            .glassSurface(state.currentTheme, RoundedCornerShape(12.dp))
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -355,8 +348,7 @@ fun EditorWorkspace(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(115.dp)
-                    .background(state.currentTheme.surface)
-                    .border(1.dp, state.currentTheme.cardBorder),
+                    .glassSurface(state.currentTheme, RoundedCornerShape(0.dp), elevation = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Left Scroll Arrow

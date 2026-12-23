@@ -526,6 +526,39 @@ object MarkdownSlideParser {
     }
 
     /**
+     * Flips the checkbox of the [taskIndex]-th GFM task item in [markdown], counting task
+     * items in source order across the whole document — the same order the parser emits them.
+     *
+     * Counting occurrences rather than matching text is what makes duplicate items safe: two
+     * identical `- [ ] Ship it` lines are still two distinct tasks. Everything else on the line
+     * — indent, marker, wording, trailing spaces — is preserved; only the check character changes.
+     * An index past the last task returns [markdown] unchanged.
+     *
+     * Recognition goes through [ListRules], the shared grammar, so a line this toggles is
+     * exactly a line the parser reads as a task. The replacement mirrors that grammar's shape:
+     * optional indent, a bullet or ordered marker, whitespace, then the bracket.
+     */
+    fun toggleTaskListItem(markdown: String, taskIndex: Int): String {
+        if (taskIndex < 0) return markdown
+        var seen = 0
+        var changed = false
+        val rewritten = markdown.lines().map { line ->
+            val item = ListRules.listItem(line)
+            if (item?.checked == null) return@map line
+            if (seen++ != taskIndex) return@map line
+            val check = if (item.checked == true) " " else "x"
+            val updated = TASK_CHECKBOX_PREFIX.replace(line) { match ->
+                match.groupValues[1] + check + match.groupValues[3]
+            }
+            if (updated != line) changed = true
+            updated
+        }
+        return if (changed) rewritten.joinToString("\n") else markdown
+    }
+
+    private val TASK_CHECKBOX_PREFIX = Regex("""^(\s*(?:[-*+]|\d+\.)\s+\[)([ xX])(\])""")
+
+    /**
      * Serializes follow-up questions to standard markdown directive comments or checklist.
      */
     fun serializeFollowUpQuestions(questions: List<FollowUpQuestion>): String {

@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.skaldoria.markdown.models.PacingStatus
 import com.skaldoria.state.PresentationState
 import com.skaldoria.ui.DeckKeyHandler
+import com.skaldoria.ui.components.AmbientBackdrop
+import com.skaldoria.ui.components.glassSurface
 import com.skaldoria.ui.components.CommandPalette
 import com.skaldoria.ui.components.ParkingLotView
 import com.skaldoria.ui.components.RemotePairingDialog
@@ -89,10 +91,10 @@ fun PresenterView(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
+        AmbientBackdrop(state.currentTheme)
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(state.currentTheme.background)
                 .focusRequester(keyboardFocus)
                 .focusable()
                 .onKeyEvent { event ->
@@ -176,9 +178,7 @@ fun PresenterView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(state.currentTheme.surface)
-                                    .border(1.dp, state.currentTheme.cardBorder, RoundedCornerShape(12.dp)),
+                                    .glassSurface(state.currentTheme, RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -197,9 +197,7 @@ fun PresenterView(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(state.currentTheme.surface)
-                        .border(1.dp, state.currentTheme.cardBorder, RoundedCornerShape(14.dp))
+                        .glassSurface(state.currentTheme, RoundedCornerShape(14.dp))
                         .padding(16.dp)
                 ) {
                     // F-18: three copy-pasted 20-line Buttons differing only by index, icon,
@@ -255,8 +253,7 @@ fun PresenterView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .background(state.currentTheme.surface)
-                    .border(1.dp, state.currentTheme.cardBorder)
+                    .glassSurface(state.currentTheme, RoundedCornerShape(0.dp), elevation = 8.dp)
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -591,8 +588,7 @@ private fun PresenterHeader(
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
-            .background(state.currentTheme.surface)
-            .border(1.dp, state.currentTheme.cardBorder)
+            .glassSurface(state.currentTheme, RoundedCornerShape(0.dp), elevation = 8.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

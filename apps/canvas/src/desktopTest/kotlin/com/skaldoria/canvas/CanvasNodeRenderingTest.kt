@@ -153,6 +153,21 @@ class CanvasNodeRenderingTest {
     }
 
     @Test
+    fun `task lists draw checkboxes, distinct from bullets and from each other`() {
+        // Before task support, `- [ ] One` rendered as a bullet with the literal marker text,
+        // pixel-identical to neither a real checkbox nor a plain bullet — these comparisons
+        // catch a regression to either failure mode.
+        val tasks = render(NodeShape.Card, "- [ ] One\n- [x] Two")
+        val bullets = render(NodeShape.Card, "- One\n- Two")
+        val blank = render(NodeShape.Card, "")
+        val allOpen = render(NodeShape.Card, "- [ ] One\n- [ ] Two")
+
+        assertFalse(tasks.contentEquals(bullets), "tasks rendered as plain bullets")
+        assertFalse(tasks.contentEquals(blank), "task content collapsed")
+        assertFalse(tasks.contentEquals(allOpen), "check state is not visible")
+    }
+
+    @Test
     fun `a faded card is still drawn where it belongs`() {
         // A fade layer placed before the card's offset rendered the card at the origin, so faded
         // cards on the presentation stage vanished entirely.

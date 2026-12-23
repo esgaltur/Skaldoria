@@ -150,6 +150,18 @@ fun CanvasState.handleShortcutKey(
             duplicateSelected()
             true
         }
+        isCommand && (key == Key.Equals || key == Key.Plus) && !isTextEditing -> {
+            zoomAtViewportCenter(1.25f)
+            true
+        }
+        isCommand && key == Key.Minus && !isTextEditing -> {
+            zoomAtViewportCenter(0.8f)
+            true
+        }
+        isCommand && key == Key.Zero && !isTextEditing -> {
+            resetViewport()
+            true
+        }
         !isCommand && !isTextEditing && selectedNodeIds.isNotEmpty() &&
             key in setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown) -> {
             val step = if (isShift) NUDGE_SHIFT_STEP_PX else NUDGE_STEP_PX

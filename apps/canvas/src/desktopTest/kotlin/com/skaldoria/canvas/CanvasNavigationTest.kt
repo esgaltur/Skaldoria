@@ -4,6 +4,10 @@ import com.skaldoria.canvas.model.CanvasPoint as Offset
 import com.skaldoria.canvas.model.CanvasDocument
 import com.skaldoria.canvas.model.CanvasViewport
 import com.skaldoria.canvas.state.CanvasState
+import com.skaldoria.canvas.state.WHEEL_PAN_SPEED
+import com.skaldoria.canvas.ui.normalizeWheelDelta
+import com.skaldoria.canvas.ui.wheelNotchesForMode
+import androidx.compose.ui.geometry.Offset as UiOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -17,7 +21,7 @@ class CanvasNavigationTest {
         state.panFromWheel(Offset(0f, 1f), horizontal = false)
 
         assertEquals(0f, state.viewport.panX)
-        assertEquals(-40f, state.viewport.panY)
+        assertEquals(-WHEEL_PAN_SPEED, state.viewport.panY)
     }
 
     @Test
@@ -25,8 +29,57 @@ class CanvasNavigationTest {
         val state = CanvasState(CanvasDocument())
         state.panFromWheel(Offset(0f, 1f), horizontal = true)
 
-        assertEquals(-40f, state.viewport.panX)
+        assertEquals(-WHEEL_PAN_SPEED, state.viewport.panX)
         assertEquals(0f, state.viewport.panY)
+    }
+
+    /**
+     * The web bug these guard: Compose/Wasm forwards raw browser wheel pixels (~100/notch,
+     * or ~3 lines/notch in Firefox) where desktop sends ~1/notch. Unnormalized, one notch
+     * teleported the board 4000px and every zoom step saturated at its clamp.
+     */
+    @Test
+    fun testWebPixelNotchNormalizesToOneWheelNotch() {
+        val notches = wheelNotchesForMode(UiOffset(0f, 100f), deltaMode = 0)
+        assertEquals(1f, notches.y, 0.001f)
+
+        val state = CanvasState(CanvasDocument())
+        state.panFromWheel(Offset(notches.x, notches.y), horizontal = false)
+        assertEquals(-WHEEL_PAN_SPEED, state.viewport.panY, 0.001f)
+    }
+
+    @Test
+    fun testFirefoxLineNotchNormalizesToOneWheelNotch() {
+        val notches = wheelNotchesForMode(UiOffset(0f, 3f), deltaMode = 1)
+        assertEquals(1f, notches.y, 0.001f)
+    }
+
+    @Test
+    fun testPageModeAndTrackpadFractionsSurviveNormalization() {
+        assertEquals(8f, wheelNotchesForMode(UiOffset(0f, 1f), deltaMode = 2).y, 0.001f)
+        // A trackpad pinch arrives as many small pixel deltas; each must stay small, not snap.
+        assertEquals(0.05f, wheelNotchesForMode(UiOffset(0f, 5f), deltaMode = 0).y, 0.001f)
+    }
+
+    @Test
+    fun testDesktopWheelDeltaIsAlreadyNotchUnits() {
+        val delta = UiOffset(0f, 1f)
+        assertEquals(delta, normalizeWheelDelta(delta))
+    }
+
+    @Test
+    fun testKeyboardZoomAimsAtTheViewportCenter() {
+        val state = CanvasState(CanvasDocument())
+        state.viewportSize = androidx.compose.ui.geometry.Size(800f, 600f)
+        val center = Offset(400f, 300f)
+        val worldBefore = state.viewport.screenToCanvas(center)
+
+        state.zoomAtViewportCenter(1.25f)
+
+        assertTrue(state.viewport.zoom > 1f)
+        val worldAfter = state.viewport.screenToCanvas(center)
+        assertEquals(worldBefore.x, worldAfter.x, 0.001f)
+        assertEquals(worldBefore.y, worldAfter.y, 0.001f)
     }
 
     @Test

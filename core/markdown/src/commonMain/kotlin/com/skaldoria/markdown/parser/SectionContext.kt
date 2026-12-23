@@ -38,7 +38,7 @@ internal class SectionContext {
 
     // ---- accumulators for line-spanning blocks ----
 
-    private var listItems = mutableListOf<String>()
+    private var listItems = mutableListOf<ListItemInfo>()
     private var listIsOrdered = false
     private var quoteLines = mutableListOf<String>()
     private var tableLines = mutableListOf<String>()
@@ -86,7 +86,7 @@ internal class SectionContext {
     fun addListItem(item: ListItemInfo) {
         if (listItems.isNotEmpty() && item.isOrdered != listIsOrdered) flushList()
         listIsOrdered = item.isOrdered
-        listItems.add(item.text)
+        listItems.add(item)
     }
 
     fun addQuoteLine(line: String) = quoteLines.add(line)
@@ -183,7 +183,24 @@ internal class SectionContext {
 
     fun flushList() {
         if (listItems.isEmpty()) return
-        elements.add(SlideElement.BulletList(listItems.toList(), isOrdered = listIsOrdered))
+        // A list with even one task marker is a task list; its plain items stay plain bullets
+        // inside it (checked = null), which is how GFM renders a mixed list.
+        if (listItems.any { it.checked != null }) {
+            elements.add(
+                SlideElement.TaskList(
+                    listItems.map { SlideElement.TaskList.Item(it.content, it.checked, it.depth) }
+                )
+            )
+        } else {
+            val depths = listItems.map { it.depth }
+            elements.add(
+                SlideElement.BulletList(
+                    items = listItems.map { it.text },
+                    isOrdered = listIsOrdered,
+                    depths = if (depths.all { it == 0 }) emptyList() else depths
+                )
+            )
+        }
         listItems = mutableListOf()
     }
 

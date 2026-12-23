@@ -25,8 +25,21 @@ internal object SlideHtml {
     private fun element(el: SlideElement, theme: PresentationTheme, baseDir: File?): String = when (el) {
         is SlideElement.BulletList -> {
             val tag = if (el.isOrdered) "ol" else "ul"
-            "<$tag>" + el.items.joinToString("") { "<li>${escape(it)}</li>" } + "</$tag>"
+            nestedListHtml(el.items.mapIndexed { index, item -> el.depthOf(index) to escape(item) }, tag)
         }
+        is SlideElement.TaskList ->
+            nestedListHtml(
+                el.items.map { item ->
+                    val box = when (item.checked) {
+                        null -> ""
+                        true -> "<input type='checkbox' checked disabled /> "
+                        false -> "<input type='checkbox' disabled /> "
+                    }
+                    item.depth to "$box${escape(item.text)}"
+                },
+                "ul",
+                listClass = "task-list"
+            )
         is SlideElement.Text -> "<p>${escape(el.content)}</p>"
         is SlideElement.Quote ->
             "<blockquote>${escape(el.quote)}${el.author?.let { "<footer>— ${escape(it)}</footer>" } ?: ""}</blockquote>"
@@ -65,6 +78,47 @@ internal object SlideHtml {
                     "<div class='poll-opt'><span class='opt-badge'>${'A' + idx}</span><span>${escape(opt)}</span></div>"
                 }.joinToString("") +
                 "</div></div>"
+    }
+
+    /**
+     * Emits `(depth, content)` pairs as genuinely nested lists: a child `<ul>`/`<ol>` lives
+     * inside its parent `<li>`, which is what makes browsers and print engines indent and
+     * number it correctly. Depth jumps deeper than one level open intermediate lists; a
+     * shallower item closes back down to its own level.
+     */
+    private fun nestedListHtml(items: List<Pair<Int, String>>, tag: String, listClass: String? = null): String {
+        if (items.isEmpty()) return ""
+        val open = if (listClass != null) "<$tag class='$listClass'>" else "<$tag>"
+        val sb = StringBuilder(open)
+        var depth = 0
+        var liOpen = false
+        for ((itemDepth, content) in items) {
+            val target = itemDepth.coerceAtLeast(0)
+            while (depth < target) {
+                if (!liOpen) { sb.append("<li>"); liOpen = true }
+                sb.append(open)
+                depth++
+                liOpen = false
+            }
+            while (depth > target) {
+                if (liOpen) { sb.append("</li>"); liOpen = false }
+                sb.append("</$tag>")
+                depth--
+                liOpen = true
+            }
+            if (liOpen) sb.append("</li>")
+            sb.append("<li>").append(content)
+            liOpen = true
+        }
+        while (depth > 0) {
+            if (liOpen) { sb.append("</li>"); liOpen = false }
+            sb.append("</$tag>")
+            depth--
+            liOpen = true
+        }
+        if (liOpen) sb.append("</li>")
+        sb.append("</$tag>")
+        return sb.toString()
     }
 
     /**

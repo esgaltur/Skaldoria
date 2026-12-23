@@ -25,7 +25,7 @@ internal fun browserImageUrl(url: String, baseDir: LocalFile?): String {
 }
 private fun resolveImage(path: String, base: String): String = js("window.skaldoriaFiles.resolveImage(path, base)")
 
-internal suspend fun loadBrowserImage(url: String, baseDir: LocalFile?) {
+suspend fun loadBrowserImage(url: String, baseDir: LocalFile?) {
     val resolved = browserImageUrl(url, baseDir)
     if (resolved in imageCache) return
     val uri = suspendCancellableCoroutine { continuation ->
@@ -38,8 +38,8 @@ internal suspend fun loadBrowserImage(url: String, baseDir: LocalFile?) {
     imageCache[resolved] = CachedImage(decoded.toComposeImageBitmap(), uri)
     while (imageCache.size > 32) imageCache.remove(imageCache.keys.first())
 }
-internal fun browserImageData(url: String, baseDir: LocalFile?): String = imageCache[browserImageUrl(url, baseDir)]?.dataUri ?: browserImageUrl(url, baseDir)
-internal actual fun preloadSlideImage(url: String, baseDir: LocalFile?) = Unit
+fun browserImageData(url: String, baseDir: LocalFile?): String = imageCache[browserImageUrl(url, baseDir)]?.dataUri ?: browserImageUrl(url, baseDir)
+actual fun preloadSlideImage(url: String, baseDir: LocalFile?) = Unit
 
 @Composable
 actual fun SlideImage(url: String, altText: String, theme: PresentationTheme, modifier: Modifier, contentScale: ContentScale) {

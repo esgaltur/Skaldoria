@@ -58,6 +58,29 @@ class SlideshowHtmlTest : PresentationStateTestBase() {
     }
 
     @Test
+    fun `task lists export as disabled checkboxes with their check state`() {
+        val html = SlideshowHtml.generate(
+            presentationState(initialMarkdown = "# Plan\n\n- [ ] Ship it\n- [x] Tests")
+        )
+
+        assertTrue(html.contains("<ul class='task-list'>"), "task list marker class")
+        assertTrue(html.contains("<input type='checkbox' disabled /> Ship it"), "open task")
+        assertTrue(html.contains("<input type='checkbox' checked disabled /> Tests"), "done task")
+    }
+
+    @Test
+    fun `nested lists export as genuinely nested markup`() {
+        val html = SlideshowHtml.generate(
+            presentationState(initialMarkdown = "# T\n\n- Parent\n  - Child\n- Sibling")
+        )
+
+        assertTrue(
+            html.contains("<ul><li>Parent<ul><li>Child</li></ul></li><li>Sibling</li></ul>"),
+            "a child list must live inside its parent <li>"
+        )
+    }
+
+    @Test
     fun `EXP-2 escaping covers every character that can break out of markup`() {
         assertEquals(
             "&lt;script&gt;alert(&#39;Hello &amp; &quot;World&quot;&#39;)&lt;/script&gt;",

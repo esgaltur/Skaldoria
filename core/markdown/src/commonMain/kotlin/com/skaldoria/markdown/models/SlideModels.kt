@@ -63,8 +63,39 @@ sealed interface SlideElement {
 
     data class BulletList(
         val items: List<String>,
-        val isOrdered: Boolean = false
-    ) : SlideElement
+        val isOrdered: Boolean = false,
+        /**
+         * Nesting level per item, parallel to [items]. Empty means every item is at level 0,
+         * which keeps flat lists — the overwhelmingly common case — allocation-free.
+         */
+        val depths: List<Int> = emptyList()
+    ) : SlideElement {
+        init {
+            require(depths.isEmpty() || depths.size == items.size) {
+                "depths must be parallel to items: ${depths.size} depths for ${items.size} items"
+            }
+        }
+
+        fun depthOf(index: Int): Int = depths.getOrElse(index) { 0 }
+    }
+
+    /**
+     * A GFM task list: `- [ ] open` / `- [x] done`. Distinct from [BulletList] because its
+     * items carry check state and render as checkboxes — and on the canvas, toggle the source.
+     */
+    data class TaskList(
+        val items: List<Item>
+    ) : SlideElement {
+        /**
+         * One task item. [checked] is null for a plain bullet sharing the list with tasks;
+         * such an item renders with a bullet marker and is not counted when toggling.
+         */
+        data class Item(
+            val text: String,
+            val checked: Boolean?,
+            val depth: Int = 0
+        )
+    }
 
     data class CodeBlock(
         val code: String,

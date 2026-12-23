@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -17,6 +18,7 @@ import com.skaldoria.markdown.models.Slide
 import com.skaldoria.markdown.models.SlideElement
 import com.skaldoria.theme.PresentationTheme
 import com.skaldoria.ui.components.FitToCanvas
+import com.skaldoria.ui.components.TaskCheckbox
 import com.skaldoria.ui.components.inlineMarkdown
 
 @Composable
@@ -70,41 +72,42 @@ fun BulletListSlide(
                 when (elem) {
                     is SlideElement.BulletList -> {
                         elem.items.forEachIndexed { idx, item ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(theme.surface)
-                                    .border(1.dp, theme.cardBorder, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 18.dp, vertical = 14.dp)
-                            ) {
-                                // Bullet Pill
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(theme.badgeBackground),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (elem.isOrdered) "${idx + 1}" else "•",
-                                        color = theme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
+                            BulletCard(
+                                text = item,
+                                depth = elem.depthOf(idx),
+                                theme = theme,
+                                leading = {
+                                    // Bullet Pill
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(theme.badgeBackground),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (elem.isOrdered) "${idx + 1}" else "•",
+                                            color = theme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
                                 }
+                            )
+                        }
+                    }
 
-                                Spacer(Modifier.width(16.dp))
-
-                                Text(
-                                    text = inlineMarkdown(item, theme),
-                                    color = theme.textPrimary,
-                                    fontSize = 16.sp,
-                                    lineHeight = 22.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                    is SlideElement.TaskList -> {
+                        elem.items.forEach { item ->
+                            BulletCard(
+                                text = item.text,
+                                depth = item.depth,
+                                theme = theme,
+                                textColor = if (item.checked == true) theme.textMuted else theme.textPrimary,
+                                leading = {
+                                    TaskCheckbox(checked = item.checked, theme = theme, size = 22.dp)
+                                }
+                            )
                         }
                     }
 
@@ -115,5 +118,36 @@ fun BulletListSlide(
             }
         }
         }
+    }
+}
+
+/** One bullet or task in this layout's card style; [leading] is the bullet pill or checkbox. */
+@Composable
+private fun BulletCard(
+    text: String,
+    depth: Int,
+    theme: PresentationTheme,
+    textColor: Color = theme.textPrimary,
+    leading: @Composable () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = (depth * 28).dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(theme.surface)
+            .border(1.dp, theme.cardBorder, RoundedCornerShape(10.dp))
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        leading()
+        Spacer(Modifier.width(16.dp))
+        Text(
+            text = inlineMarkdown(text, theme),
+            color = textColor,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

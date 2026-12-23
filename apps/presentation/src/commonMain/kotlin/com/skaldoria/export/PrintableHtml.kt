@@ -62,6 +62,8 @@ internal object PrintableHtml {
         h3 { font-size: 1.8rem; color: $mutedHex; margin-bottom: 1.5rem; }
         p, li { font-size: 1.6rem; line-height: 1.6; margin-bottom: 0.8rem; }
         ul, ol { padding-left: 2rem; }
+        ul.task-list { list-style: none; }
+        ul.task-list input[type='checkbox'] { margin-right: 0.6rem; transform: scale(1.2); accent-color: $primaryHex; }
         /* Diagrams and maths are embedded at 2x for sharp print; without a bound their intrinsic
            width (2200px) ran off the right edge of every 16in page. */
         img { display: block; max-width: 100%; max-height: 60vh; height: auto; object-fit: contain; margin: 1rem auto; }

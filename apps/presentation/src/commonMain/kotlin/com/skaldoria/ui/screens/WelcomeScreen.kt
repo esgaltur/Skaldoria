@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import com.skaldoria.BuildInfo
 import com.skaldoria.state.PresentationState
 import com.skaldoria.theme.PresentationTheme
+import com.skaldoria.ui.components.AmbientBackdrop
+import com.skaldoria.ui.components.glassSurface
 
 /**
  * Landing screen shown on launch (before any deck is opened). Offers the
@@ -43,11 +44,10 @@ fun WelcomeScreen(state: PresentationState) {
     val theme = state.currentTheme
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(theme.background),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        AmbientBackdrop(theme)
         Column(
             modifier = Modifier.widthIn(max = 520.dp).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -152,20 +152,14 @@ private fun WelcomeAction(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-
-    val container = if (primary) theme.primary.copy(alpha = 0.14f) else theme.surface
-    val baseBorder = if (primary) theme.primary else theme.cardBorder
+    val shape = RoundedCornerShape(14.dp)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(container)
-            .border(
-                width = if (hovered || primary) 1.5.dp else 1.dp,
-                color = if (hovered) theme.primary else baseBorder,
-                shape = RoundedCornerShape(12.dp)
-            )
+            .glassSurface(theme, shape)
+            .then(if (primary) Modifier.background(theme.primary.copy(alpha = 0.10f)) else Modifier)
+            .then(if (hovered) Modifier.border(1.5.dp, theme.primary, shape) else Modifier)
             .hoverable(interaction)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp),

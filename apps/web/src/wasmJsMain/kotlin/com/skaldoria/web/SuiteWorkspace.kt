@@ -150,6 +150,9 @@ private fun mapDomCodeToComposeKey(code: String): Key? = when (code) {
     "Enter", "NumpadEnter" -> Key.Enter
     "Escape" -> Key.Escape
     "Space" -> Key.Spacebar
+    "Equal", "NumpadAdd" -> Key.Equals
+    "Minus", "NumpadSubtract" -> Key.Minus
+    "Digit0", "Numpad0" -> Key.Zero
     "F5" -> Key.F5
     "PageUp" -> Key.PageUp
     "PageDown" -> Key.PageDown

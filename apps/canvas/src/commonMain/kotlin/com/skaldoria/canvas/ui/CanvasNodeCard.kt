@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -347,7 +348,14 @@ fun CanvasNodeCard(
                         CardPreviewMode(
                             markdown = node.markdown,
                             theme = theme,
-                            isCentered = isCentered
+                            isCentered = isCentered,
+                            nodeId = node.id,
+                            onToggleTask = { taskIndex ->
+                                state.updateNodeMarkdown(
+                                    node.id,
+                                    MarkdownSlideParser.toggleTaskListItem(node.markdown, taskIndex)
+                                )
+                            }
                         )
                     } else if (editsInPlace) {
                         CardEditMode(
@@ -674,7 +682,9 @@ private fun CardEditMode(
 private fun CardPreviewMode(
     markdown: String,
     theme: PresentationTheme,
-    isCentered: Boolean = false
+    isCentered: Boolean = false,
+    nodeId: String = "",
+    onToggleTask: ((taskIndex: Int) -> Unit)? = null
 ) {
     val slides = remember(markdown) {
         MarkdownSlideParser.parse(markdown)
@@ -704,6 +714,9 @@ private fun CardPreviewMode(
             horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Task indices count task-marked source lines across the whole node, in parse
+            // order — the same order toggleTaskListItem counts them.
+            var taskBase = 0
             slides.forEach { slide ->
                 if (slide.title.isNotBlank()) {
                     Text(
@@ -731,7 +744,17 @@ private fun CardPreviewMode(
                 }
 
                 slide.elements.forEach { elem ->
-                    RenderSlideElement(elem = elem, theme = theme, textAlign = textAlign)
+                    RenderSlideElement(
+                        elem = elem,
+                        theme = theme,
+                        textAlign = textAlign,
+                        nodeId = nodeId,
+                        taskBaseIndex = taskBase,
+                        onToggleTask = onToggleTask
+                    )
+                    if (elem is SlideElement.TaskList) {
+                        taskBase += elem.items.count { it.checked != null }
+                    }
                 }
             }
         }
@@ -742,7 +765,10 @@ private fun CardPreviewMode(
 private fun RenderSlideElement(
     elem: SlideElement,
     theme: PresentationTheme,
-    textAlign: TextAlign = TextAlign.Start
+    textAlign: TextAlign = TextAlign.Start,
+    nodeId: String = "",
+    taskBaseIndex: Int = 0,
+    onToggleTask: ((taskIndex: Int) -> Unit)? = null
 ) {
     when (elem) {
         is SlideElement.Text -> {
@@ -761,7 +787,9 @@ private fun RenderSlideElement(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 elem.items.forEachIndexed { index, item ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = (elem.depthOf(index) * 14).dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Text(
@@ -777,6 +805,45 @@ private fun RenderSlideElement(
                             )
                         )
                     }
+                }
+            }
+        }
+        is SlideElement.TaskList -> {
+            var taskOffset = 0
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                elem.items.forEach { item ->
+                    val globalIndex = taskBaseIndex + taskOffset
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = (item.depth * 14).dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val toggle = onToggleTask
+                        TaskCheckbox(
+                            checked = item.checked,
+                            theme = theme,
+                            size = 14.dp,
+                            modifier = if (item.checked != null && toggle != null) {
+                                Modifier
+                                    .padding(top = 1.dp)
+                                    .testTag(CanvasTestTags.taskCheckbox(nodeId, globalIndex))
+                                    .clickable { toggle(globalIndex) }
+                            } else {
+                                Modifier.padding(top = 1.dp)
+                            }
+                        )
+                        Text(
+                            text = inlineMarkdown(item.text, theme),
+                            style = TextStyle(
+                                color = if (item.checked == true) theme.textMuted else theme.textPrimary,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp
+                            )
+                        )
+                    }
+                    if (item.checked != null) taskOffset++
                 }
             }
         }
@@ -831,12 +898,21 @@ private fun RenderSlideElement(
         }
         is SlideElement.Table -> CardTable(elem, theme)
         is SlideElement.Image -> {
-            // The canvas has no image loader of its own; the card says what is there rather
-            // than silently dropping it, and the deck export renders the real image.
-            Text(
-                text = "🖼 " + (elem.caption ?: elem.altText.ifBlank { elem.url }),
-                style = TextStyle(color = theme.textSecondary, fontSize = 11.sp)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SlideImage(
+                    url = elem.url,
+                    altText = elem.altText,
+                    theme = theme,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                    contentScale = ContentScale.Fit
+                )
+                elem.caption?.takeIf { it.isNotBlank() }?.let { caption ->
+                    Text(
+                        text = inlineMarkdown(caption, theme),
+                        style = TextStyle(color = theme.textMuted, fontSize = 10.sp)
+                    )
+                }
+            }
         }
         is SlideElement.Metric -> {
             Column {

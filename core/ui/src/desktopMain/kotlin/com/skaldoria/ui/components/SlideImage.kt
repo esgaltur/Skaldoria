@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,12 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-
-/**
- * Directory that relative image paths resolve against — the project root, or the folder
- * holding the `.md`. Provided once near the window root so no layout has to thread it down.
- */
-
 
 private sealed interface LoadState {
     data object Loading : LoadState
@@ -94,15 +87,7 @@ private fun ImageSource.cacheKey(): String = when (this) {
     is ImageSource.Unsupported -> "unsupported:$reason"
 }
 
-/**
- * Decodes [url] into the image cache now, on the calling thread.
- *
- * For offscreen rendering: a scene that draws a single frame cannot wait for [SlideImage]'s
- * asynchronous load, so the export loads first and the composable then finds the cached
- * bitmap. A failure is not thrown — the composable shows the same explicit failure it would
- * show on screen.
- */
-internal actual fun preloadSlideImage(url: String, baseDir: File?) {
+actual fun preloadSlideImage(url: String, baseDir: File?) {
     loadImage(ImageResolver.resolve(url, baseDir))
 }
 

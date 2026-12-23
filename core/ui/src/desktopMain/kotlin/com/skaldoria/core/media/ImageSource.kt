@@ -66,7 +66,7 @@ object ImageResolver {
         val normalized = runCatching { file.canonicalFile }.getOrDefault(file)
         return when {
             !normalized.exists() -> ImageSource.Unsupported("File not found: ${file.path}")
-            !normalized.isFile -> ImageSource.Unsupported("Not a file: ${file.path}")
+            !normalized.isFile() -> ImageSource.Unsupported("Not a file: ${file.path}")
             !isDecodable(normalized.extension) -> ImageSource.Unsupported("Unsupported format: .${normalized.extension}")
             else -> ImageSource.LocalFile(normalized)
         }

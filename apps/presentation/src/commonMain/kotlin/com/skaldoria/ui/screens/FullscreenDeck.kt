@@ -3,6 +3,7 @@ package com.skaldoria.ui.screens
 import com.skaldoria.core.presentation.DeckSurface
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -234,6 +235,7 @@ fun FullscreenDeck(
             exit = fadeOut(tween(220)),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
+        val hudGlass = glassStyle(state.currentTheme)
         Row(
             modifier = Modifier
                 // The toolbar is for the pointer; every action on it also has a key. Its buttons
@@ -243,8 +245,11 @@ fun FullscreenDeck(
                 .padding(bottom = 24.dp)
                 .shadow(12.dp, CircleShape)
                 .clip(CircleShape)
+                // Stays near-opaque: the HUD floats over arbitrary slide content, so legibility
+                // wins over translucency here. The glass edge and sheen still tie it to the system.
                 .background(state.currentTheme.surface.copy(alpha = 0.94f))
-                .border(1.dp, state.currentTheme.cardBorder, CircleShape)
+                .background(hudGlass.sheen)
+                .border(BorderStroke(1.dp, hudGlass.border), CircleShape)
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)

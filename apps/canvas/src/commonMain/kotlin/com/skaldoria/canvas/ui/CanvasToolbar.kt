@@ -2,6 +2,7 @@ package com.skaldoria.canvas.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -203,7 +204,7 @@ fun CanvasToolbar(
             // Zoom Controls
             ToolbarIconButton(
                 icon = Icons.Default.ZoomIn,
-                tooltip = "Zoom In",
+                tooltip = "Zoom In (Ctrl+=)",
                 tint = currentTheme.textSecondary,
                 isDark = currentTheme.isDark,
                 onClick = {
@@ -213,7 +214,7 @@ fun CanvasToolbar(
 
             ToolbarIconButton(
                 icon = Icons.Default.ZoomOut,
-                tooltip = "Zoom Out",
+                tooltip = "Zoom Out (Ctrl+-)",
                 tint = currentTheme.textSecondary,
                 isDark = currentTheme.isDark,
                 onClick = {
@@ -231,11 +232,24 @@ fun CanvasToolbar(
                 }
             )
 
-            Text(
-                text = "${(state.viewport.zoom * 100).toInt()}%",
-                style = TextStyle(color = currentTheme.textMuted, fontSize = 11.sp),
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            EditorTooltip(
+                text = "Reset view to 100% (Ctrl+0)",
+                theme = if (currentTheme.isDark) com.skaldoria.shared.ui.theme.Themes.Nord else com.skaldoria.shared.ui.theme.Themes.Light
+            ) {
+                Text(
+                    text = "${(state.viewport.zoom * 100).toInt()}%",
+                    style = TextStyle(
+                        color = currentTheme.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { state.resetViewport() }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .testTag(CanvasTestTags.ZoomReset)
+                )
+            }
 
             VerticalDivider(color = currentTheme.cardBorder, modifier = Modifier.height(20.dp))
 

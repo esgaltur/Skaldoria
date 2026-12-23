@@ -51,6 +51,8 @@ internal object SlideshowHtml {
                     .subtitle { font-size: 1.3rem; color: $primaryHex; margin-top: 8px; font-weight: 500; }
                     p { font-size: 1.2rem; margin-top: 16px; line-height: 1.6; }
                     ul, ol { margin-top: 20px; font-size: 1.2rem; padding-left: 24px; line-height: 1.8; }
+                    ul.task-list { list-style: none; }
+                    ul.task-list input[type='checkbox'] { margin-right: 10px; transform: scale(1.2); accent-color: $primaryHex; }
                     pre { background: $surfaceHex; padding: 20px; border-radius: 10px; color: $primaryHex; font-family: monospace; font-size: 1rem; margin-top: 20px; overflow-x: auto; border: 1px solid rgba(255,255,255,0.1); }
                     img { display: block; max-width: 100%; max-height: 55vh; height: auto; object-fit: contain; margin: 16px auto 0; border-radius: 8px; }
                     details { margin-top: 8px; color: $textMutedHex; }

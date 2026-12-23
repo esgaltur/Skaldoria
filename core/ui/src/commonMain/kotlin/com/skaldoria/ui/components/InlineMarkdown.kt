@@ -1,12 +1,15 @@
 package com.skaldoria.ui.components
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import com.skaldoria.markdown.parser.EmphasisRules
 import com.skaldoria.theme.PresentationTheme
@@ -19,6 +22,7 @@ import com.skaldoria.theme.PresentationTheme
  * - `*italic*` / `_italic_`
  * - `` `inline code` ``
  * - `~~strikethrough~~`
+ * - `[label](https://target)` — a clickable link, label emphasis included
  *
  * Emphasis markers may be nested (e.g. `**bold with *italic* inside**`). Inline code
  * is treated literally (no nested markers). Text with no markers is returned unchanged,
@@ -65,6 +69,37 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, theme: Pr
             }
         }
 
+        // Link: [label](target), the same shape InlineRuns reads for the CV dialect. The
+        // label may itself carry emphasis. Only openable schemes become live links; anything
+        // else (javascript:, data:, a bare relative path) stays literal text rather than a
+        // control that executes or navigates somewhere unexpected.
+        if (c == '[') {
+            val labelEnd = text.indexOf(']', i + 1)
+            if (labelEnd > i && text.getOrNull(labelEnd + 1) == '(') {
+                val targetEnd = text.indexOf(')', labelEnd + 2)
+                if (targetEnd > labelEnd + 1) {
+                    val target = text.substring(labelEnd + 2, targetEnd).trim()
+                    if (isOpenableLink(target)) {
+                        withLink(
+                            LinkAnnotation.Url(
+                                url = target,
+                                styles = TextLinkStyles(
+                                    style = SpanStyle(
+                                        color = theme.primary,
+                                        textDecoration = TextDecoration.Underline
+                                    )
+                                )
+                            )
+                        ) {
+                            appendInlineMarkdown(text.substring(i + 1, labelEnd), theme)
+                        }
+                        i = targetEnd + 1
+                        continue
+                    }
+                }
+            }
+        }
+
         // Bold (** / __) and italic (* / _), delimited by the shared flanking rules.
         val emphasis = EmphasisRules.match(text, i)
         if (emphasis != null) {
@@ -91,4 +126,10 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, theme: Pr
         append(c)
         i++
     }
+}
+
+/** Schemes a click may hand to the platform URI handler; everything else renders as text. */
+private fun isOpenableLink(target: String): Boolean {
+    val scheme = target.substringBefore(':', missingDelimiterValue = "").lowercase()
+    return scheme == "http" || scheme == "https" || scheme == "mailto"
 }

@@ -23,6 +23,7 @@ import com.skaldoria.ui.components.CodeBlockView
 import com.skaldoria.ui.components.MathFormulaRenderer
 import com.skaldoria.ui.components.MermaidDiagramCanvas
 import com.skaldoria.ui.components.SlideImage
+import com.skaldoria.ui.components.TaskCheckbox
 import com.skaldoria.ui.components.inlineMarkdown
 
 /**
@@ -57,6 +58,7 @@ fun SlideElementBlock(element: SlideElement, theme: PresentationTheme) {
     when (element) {
         is SlideElement.Text -> FlowText(element.content, theme)
         is SlideElement.BulletList -> FlowBulletList(element, theme)
+        is SlideElement.TaskList -> FlowTaskList(element, theme)
         is SlideElement.Table -> FlowTable(element, theme)
         is SlideElement.MathFormula -> MathFormulaRenderer(element.formula, theme, isBlock = element.isBlock)
         is SlideElement.Quote -> FlowQuote(element, theme)
@@ -95,12 +97,47 @@ private fun FlowBulletList(list: SlideElement.BulletList, theme: PresentationThe
             Row(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = (list.depthOf(index) * 24).dp)
             ) {
                 BulletMarker(if (list.isOrdered) "${index + 1}." else null, theme)
                 Text(
                     text = inlineMarkdown(item, theme),
                     color = theme.textPrimary,
+                    fontSize = 17.sp,
+                    lineHeight = 24.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Task items with drawn checkboxes. Read-only on a slide: a presentation must not edit the
+ * deck it is showing. The canvas cards make the same box clickable against the node source.
+ */
+@Composable
+private fun FlowTaskList(list: SlideElement.TaskList, theme: PresentationTheme) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        list.items.forEach { item ->
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = (item.depth * 24).dp)
+            ) {
+                TaskCheckbox(
+                    checked = item.checked,
+                    theme = theme,
+                    size = 20.dp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Text(
+                    text = inlineMarkdown(item.text, theme),
+                    color = if (item.checked == true) theme.textMuted else theme.textPrimary,
                     fontSize = 17.sp,
                     lineHeight = 24.sp,
                     modifier = Modifier.weight(1f)

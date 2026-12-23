@@ -281,7 +281,8 @@ internal object ListRule : BlockRule {
         // A list item closes a quote or table, but never the list it continues.
         context.flushQuote()
         context.flushTable()
-        ListRules.listItem(line)?.let(context::addListItem)
+        // The raw line, not the trimmed one: its indent is the item's nesting depth.
+        ListRules.listItem(raw)?.let(context::addListItem)
     }
 
     override val flushesPendingBlocks get() = false

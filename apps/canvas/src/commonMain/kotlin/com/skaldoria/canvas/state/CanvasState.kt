@@ -1,6 +1,7 @@
 package com.skaldoria.canvas.state
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Size
 import com.skaldoria.canvas.model.*
 import kotlin.uuid.Uuid
 import kotlin.math.exp
@@ -13,6 +14,13 @@ import kotlin.math.min
 enum class CanvasTool {
     Select, Connect, Pan
 }
+
+/**
+ * Pixels of pan per wheel notch, after [com.skaldoria.canvas.ui.normalizeWheelDelta] has made
+ * a notch mean the same thing on every platform. 100 matches the browser's own scroll step,
+ * so the web board moves exactly as far as the page around it would.
+ */
+internal const val WHEEL_PAN_SPEED = 100f
 
 /**
  * State management and interactive mutations for Skaldoria Canvas.
@@ -201,6 +209,17 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
 
     // --- Viewport Operations ---
 
+    /**
+     * Last known workspace size in screen pixels, kept by the workspace so keyboard zoom can
+     * aim at the centre of the view without the state owning a layout.
+     */
+    var viewportSize by mutableStateOf(Size(1280f, 800f))
+
+    /** Zooms about the centre of the view — what Ctrl+= / Ctrl+- do. */
+    fun zoomAtViewportCenter(factor: Float) {
+        zoomAt(factor, CanvasPoint(viewportSize.width / 2f, viewportSize.height / 2f))
+    }
+
     fun panBy(delta: CanvasPoint) {
         if (delta == CanvasPoint.Zero) return
         val newVp = savedViewport.copy(
@@ -236,12 +255,11 @@ class CanvasState(initialDocument: CanvasDocument? = null) {
     }
 
     fun panFromWheel(scrollDelta: CanvasPoint, horizontal: Boolean) {
-        val panSpeed = 40f
         val primaryDelta = if (scrollDelta.y != 0f) scrollDelta.y else scrollDelta.x
         val pan = if (horizontal) {
-            CanvasPoint(-primaryDelta * panSpeed, 0f)
+            CanvasPoint(-primaryDelta * WHEEL_PAN_SPEED, 0f)
         } else {
-            CanvasPoint(-scrollDelta.x * panSpeed, -scrollDelta.y * panSpeed)
+            CanvasPoint(-scrollDelta.x * WHEEL_PAN_SPEED, -scrollDelta.y * WHEEL_PAN_SPEED)
         }
         panBy(pan)
     }

@@ -41,6 +41,7 @@ object SlideSearch {
     private fun elementMatches(element: SlideElement, needle: String): Boolean = when (element) {
         is SlideElement.Text -> element.content.hit(needle)
         is SlideElement.BulletList -> element.items.anyHit(needle)
+        is SlideElement.TaskList -> element.items.any { it.text.hit(needle) }
         is SlideElement.CodeBlock -> element.code.hit(needle) || element.language.hit(needle)
         is SlideElement.Table ->
             element.headers.anyHit(needle) || element.rows.any { it.anyHit(needle) }

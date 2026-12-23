@@ -34,6 +34,7 @@ object SmartLayoutClassifier {
                 is SlideElement.Poll -> SlideLayoutType.POLL
                 is SlideElement.Table -> SlideLayoutType.DATA_TABLE
                 is SlideElement.BulletList -> SlideLayoutType.BULLET_LIST
+                is SlideElement.TaskList -> SlideLayoutType.BULLET_LIST
                 else -> SlideLayoutType.BULLET_LIST
             }
         }
@@ -44,7 +45,9 @@ object SmartLayoutClassifier {
         val hasTable = elements.any { it is SlideElement.Table }
         val hasCode = elements.any { it is SlideElement.CodeBlock }
         val hasImage = elements.any { it is SlideElement.Image }
-        val hasTextOrList = elements.any { it is SlideElement.Text || it is SlideElement.BulletList }
+        val hasTextOrList = elements.any {
+            it is SlideElement.Text || it is SlideElement.BulletList || it is SlideElement.TaskList
+        }
         val hasQuote = elements.any { it is SlideElement.Quote }
 
         return when {

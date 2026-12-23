@@ -1,5 +1,6 @@
 package com.skaldoria.ui.components
 
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.skaldoria.theme.BuiltinThemes
@@ -61,5 +62,39 @@ class InlineMarkdownTest {
         val result = inlineMarkdown("2 ** 3 = 8", theme)
         assertEquals("2 ** 3 = 8", result.text)
         assertTrue(result.spanStyles.isEmpty())
+    }
+
+    @Test
+    fun testLinkStripsSyntaxAndCarriesTheTarget() {
+        val result = inlineMarkdown("See [the docs](https://example.com/docs) now", theme)
+        assertEquals("See the docs now", result.text)
+        val link = result.getLinkAnnotations(0, result.text.length).single()
+        assertEquals("https://example.com/docs", (link.item as LinkAnnotation.Url).url)
+        assertEquals("the docs", result.text.substring(link.start, link.end))
+    }
+
+    @Test
+    fun testLinkLabelKeepsNestedEmphasis() {
+        val result = inlineMarkdown("[**bold** label](https://example.com)", theme)
+        assertEquals("bold label", result.text)
+        assertTrue(result.spanStyles.any { it.item.fontWeight == FontWeight.Bold })
+        assertEquals(1, result.getLinkAnnotations(0, result.text.length).size)
+    }
+
+    @Test
+    fun testUnsafeAndRelativeTargetsStayLiteral() {
+        for (target in listOf("javascript:alert(1)", "data:text/html,x", "page.md", "file:///etc/passwd")) {
+            val raw = "[click]($target)"
+            val result = inlineMarkdown(raw, theme)
+            assertEquals(raw, result.text, "$target must not become a live link")
+            assertTrue(result.getLinkAnnotations(0, result.text.length).isEmpty())
+        }
+    }
+
+    @Test
+    fun testMailtoIsALink() {
+        val result = inlineMarkdown("[mail](mailto:a@b.c)", theme)
+        assertEquals("mail", result.text)
+        assertEquals(1, result.getLinkAnnotations(0, result.text.length).size)
     }
 }

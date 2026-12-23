@@ -51,8 +51,7 @@ fun TopBar(
         modifier = modifier
             .fillMaxWidth()
             .height(58.dp)
-            .background(state.currentTheme.surface)
-            .border(1.dp, state.currentTheme.cardBorder)
+            .glassSurface(state.currentTheme, RoundedCornerShape(0.dp), elevation = 8.dp)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
