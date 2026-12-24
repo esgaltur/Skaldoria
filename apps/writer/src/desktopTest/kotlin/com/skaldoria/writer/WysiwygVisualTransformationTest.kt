@@ -368,4 +368,39 @@ class WysiwygVisualTransformationTest {
 
         assertEquals(source, transformed.text.text)
     }
+
+    // ---- inline math folds to rendered glyphs (WYSIWYG) ----
+
+    @Test
+    fun `visual mode renders inline math instead of raw dollars`() {
+        val transformed = folded("The loss is $\\mathcal{L} = \\sum_{i} \\| v_i \\|^2$ here\nend")
+
+        val text = transformed.text.text
+        assertTrue("ℒ" in text && "∑" in text && "‖" in text, "math glyphs missing: $text")
+        assertFalse('$' in text, "raw dollar markers survived: $text")
+        assertFalse("\\mathcal" in text || "\\sum" in text, "raw commands survived: $text")
+    }
+
+    @Test
+    fun `offset mapping stays monotonic when inline math changes length`() {
+        // The rendered formula is a different length than its `$…$` source, so the mapping is
+        // no longer 1:1 — it must still be bounded and non-decreasing in both directions.
+        val source = "Loss $\\mathcal{L}_{canvas}$ here\nend"
+        val transformed = folded(source)
+
+        var previous = 0
+        for (offset in 0..source.length) {
+            val mapped = transformed.offsetMapping.originalToTransformed(offset)
+            assertTrue(mapped in 0..transformed.text.length, "out of range at $offset")
+            assertTrue(mapped >= previous, "original mapping moved backwards at $offset")
+            previous = mapped
+        }
+        previous = 0
+        for (offset in 0..transformed.text.length) {
+            val mapped = transformed.offsetMapping.transformedToOriginal(offset)
+            assertTrue(mapped in 0..source.length, "reverse out of range at $offset")
+            assertTrue(mapped >= previous, "transformed mapping moved backwards at $offset")
+            previous = mapped
+        }
+    }
 }

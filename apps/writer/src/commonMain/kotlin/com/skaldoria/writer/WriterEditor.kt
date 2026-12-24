@@ -2,6 +2,7 @@ package com.skaldoria.writer
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -194,11 +196,29 @@ private fun WriterWorkspace(
             modifier = modifier
         )
     } else {
+        // Preview is the finished document, not the editing surface: a read-only "published
+        // page" floating on the backdrop, so it reads as the output rather than as Visual mode
+        // with the caret removed.
         Box(
-            modifier.verticalScroll(rememberScrollState()).testTag(WriterTestTags.Preview),
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .testTag(WriterTestTags.Preview),
             contentAlignment = Alignment.TopCenter
         ) {
-            PreviewPanel(state.document, theme)
+            Box(
+                Modifier
+                    .padding(horizontal = 24.dp, vertical = 32.dp)
+                    .widthIn(max = 820.dp)
+                    .fillMaxWidth()
+                    .shadow(12.dp, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(theme.surface)
+                    .border(1.dp, theme.subtext.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 56.dp, vertical = 48.dp)
+            ) {
+                PreviewPanel(state.document, theme)
+            }
         }
     }
 }
@@ -278,7 +298,9 @@ private fun WriterFooter(state: WriterState, theme: SkaldoriaTheme) {
 @Composable
 fun PreviewPanel(document: Document, theme: SkaldoriaTheme) {
     val presentationTheme = remember(theme) { theme.toPresentationTheme() }
-    Column(ReadingColumn) {
+    // The published-page card around this panel owns the width and margins; the panel just
+    // fills it, so the document is not double-padded.
+    Column(Modifier.fillMaxWidth()) {
         document.blocks.forEach { block ->
             when (block) {
                 is Heading -> {

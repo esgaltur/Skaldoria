@@ -16,6 +16,7 @@ import com.skaldoria.markdown.parser.HeadingRules
 import com.skaldoria.markdown.parser.MarkdownHighlightTokenizer
 import com.skaldoria.markdown.parser.MarkdownTokenKind
 import com.skaldoria.shared.ui.theme.SkaldoriaTheme
+import com.skaldoria.ui.components.buildLatexAnnotatedString
 
 class WysiwygVisualTransformation(
     private val theme: SkaldoriaTheme,
@@ -158,6 +159,7 @@ class WysiwygVisualTransformation(
 
         var origIdx = 0
         var transIdx = 0
+        val mathTheme = theme.toPresentationTheme()
 
         /** Shows [str], or [shown] in its place — always character for character, so offsets map 1:1. */
         fun appendVisible(str: String, shown: String = str) {
@@ -178,8 +180,47 @@ class WysiwygVisualTransformation(
             }
         }
 
+        /**
+         * Folds a math span to its rendered glyphs. The source and rendered lengths differ, so
+         * every source character of the span maps to the start of the rendered range and every
+         * rendered character maps back to the span start — clicking the formula puts the caret
+         * at its beginning, where editing reveals the raw `$…$` again.
+         */
+        fun appendRenderedMath(spanStart: Int, sourceEnd: Int, inner: String) {
+            val rendered = buildLatexAnnotatedString(
+                inner,
+                mathTheme,
+                baseFontSize = WriterTypography.BodySize.value.toInt()
+            )
+            val renderedStart = transIdx
+            while (origIdx < sourceEnd) {
+                origToTrans[origIdx] = renderedStart
+                origIdx++
+            }
+            builder.append(rendered)
+            repeat(rendered.length) {
+                transToOrigList.add(spanStart)
+                transIdx++
+            }
+        }
+
         fun appendFoldedInline(lineEnd: Int, alpha: Float) {
             while (origIdx < lineEnd) {
+                // Inline math folds to rendered glyphs: `$…$`, or a single-line `$$…$$`.
+                if (originalText[origIdx] == '$') {
+                    val delim = if (originalText.startsWith("$$", origIdx)) "$$" else "$"
+                    // indexOf returns -1 when absent, which fails the `>` test below; a close
+                    // equal to the opening end means an empty formula, left as written.
+                    val close = originalText.indexOf(delim, origIdx + delim.length)
+                    if (close > origIdx + delim.length && close + delim.length <= lineEnd) {
+                        appendRenderedMath(
+                            spanStart = origIdx,
+                            sourceEnd = close + delim.length,
+                            inner = originalText.substring(origIdx + delim.length, close)
+                        )
+                        continue
+                    }
+                }
                 val marker = when {
                     originalText.startsWith("**", origIdx) -> "**"
                     originalText.startsWith("~~", origIdx) -> "~~"
