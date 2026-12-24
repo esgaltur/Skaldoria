@@ -38,8 +38,9 @@ old_web=$(readlink -f /var/www/skaldoria-current 2>/dev/null || true)
 old_relay=$(readlink -f /opt/skaldoria-relay/current 2>/dev/null || true)
 if [ -n "$old_web" ] && [ -d "$old_web/workers" ]; then
     cp -a --update=none "$old_web/workers/." "$web/workers/"
-    find "$old_web" -maxdepth 1 -name '*.wasm' -exec cp --update=none {} "$web/" \;
 fi
+# Old content-hashed wasms are deliberately NOT carried forward: a stale loader requesting one
+# must 404 rather than silently run the previous release. Each release ships only its own wasms.
 # Windows tar records every file as 666 and every folder as 777, and root keeps those modes when
 # it unpacks. The public site's code must be writable by root alone.
 chown -R root:root "$web"
