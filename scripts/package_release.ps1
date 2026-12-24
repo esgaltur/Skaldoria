@@ -121,6 +121,18 @@ function Copy-LatestArtifact {
     Write-Host "  -> $(Split-Path $Destination -Leaf)" -ForegroundColor DarkCyan
 }
 
+function Get-Sha256 {
+    param([string]$Path)
+    if (Get-Command Get-FileHash -ErrorAction SilentlyContinue) {
+        return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    # Constrained-language shells can lack Get-FileHash; certutil is a native Windows binary
+    # that always ships with the OS and yields the same SHA-256. Its second output line is
+    # the hex digest (space-grouped on some builds, so strip spaces).
+    $out = certutil -hashfile $Path SHA256
+    return (($out | Select-Object -Index 1) -replace ' ', '').Trim().ToLowerInvariant()
+}
+
 function Write-Checksums {
     param([string]$Directory)
 
@@ -129,7 +141,7 @@ function Write-Checksums {
         Where-Object Name -ne 'checksums-windows-sha256.txt' |
         Sort-Object Name |
         ForEach-Object {
-            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hash = Get-Sha256 -Path $_.FullName
             "$hash  $($_.Name)"
         }
     if (-not $lines) {
