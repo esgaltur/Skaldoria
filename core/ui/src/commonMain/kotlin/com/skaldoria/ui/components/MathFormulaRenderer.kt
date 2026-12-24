@@ -279,7 +279,7 @@ fun buildLatexAnnotatedString(
     theme: PresentationTheme,
     baseFontSize: Int
 ): AnnotatedString = buildAnnotatedString {
-    for (segment in LatexTextCommandParser.split(LatexTextCommandParser.unwrapScriptedText(raw))) {
+    for (segment in LatexTextCommandParser.split(LatexTextCommandParser.unwrapScriptedText(applyMathStyleCommands(raw)))) {
         if (segment.isText) {
             appendUprightText(segment.content, theme, baseFontSize)
         } else {
@@ -562,6 +562,15 @@ object LatexSymbolMapper {
         "\\oint" to "∮",
         "\\sum" to "∑",
         "\\prod" to "∏",
+
+        // Norms & absolute-value bars
+        "\\|" to "‖",
+        "\\lVert" to "‖",
+        "\\rVert" to "‖",
+        "\\Vert" to "‖",
+        "\\vert" to "|",
+        "\\lvert" to "|",
+        "\\rvert" to "|",
         "\\lim" to "lim",
         "\\sin" to "sin",
         "\\cos" to "cos",
@@ -612,3 +621,30 @@ object LatexSymbolMapper {
     fun preprocessDelimitersAndSymbols(input: String): String =
         SYMBOL_PATTERN.replace(LatexTextCommandParser.stripCommands(input)) { SYMBOLS.getValue(it.value) }
 }
+
+/**
+ * Rewrites `\mathcal{...}` and `\mathbb{...}` to their Unicode script / double-struck letters
+ * before the rest of the formula is parsed, so `\mathcal{L}` reads as ℒ rather than as the raw
+ * command. Capitals are mapped (the common case); other characters pass through unchanged.
+ */
+private fun applyMathStyleCommands(raw: String): String =
+    MATH_STYLE_COMMAND.replace(raw) { match ->
+        val table = if (match.groupValues[1] == "mathcal") SCRIPT_CAPITALS else BLACKBOARD_CAPITALS
+        match.groupValues[2].map { ch -> table[ch.uppercase()] ?: ch.toString() }.joinToString("")
+    }
+
+private val MATH_STYLE_COMMAND = Regex("""\\(mathcal|mathbb)\{([^{}]*)\}""")
+
+private val SCRIPT_CAPITALS = mapOf(
+    "A" to "𝒜", "B" to "ℬ", "C" to "𝒞", "D" to "𝒟", "E" to "ℰ", "F" to "ℱ", "G" to "𝒢",
+    "H" to "ℋ", "I" to "ℐ", "J" to "𝒥", "K" to "𝒦", "L" to "ℒ", "M" to "ℳ", "N" to "𝒩",
+    "O" to "𝒪", "P" to "𝒫", "Q" to "𝒬", "R" to "ℛ", "S" to "𝒮", "T" to "𝒯", "U" to "𝒰",
+    "V" to "𝒱", "W" to "𝒲", "X" to "𝒳", "Y" to "𝒴", "Z" to "𝒵"
+)
+
+private val BLACKBOARD_CAPITALS = mapOf(
+    "A" to "𝔸", "B" to "𝔹", "C" to "ℂ", "D" to "𝔻", "E" to "𝔼", "F" to "𝔽", "G" to "𝔾",
+    "H" to "ℍ", "I" to "𝕀", "J" to "𝕁", "K" to "𝕂", "L" to "𝕃", "M" to "𝕄", "N" to "ℕ",
+    "O" to "𝕆", "P" to "ℙ", "Q" to "ℚ", "R" to "ℝ", "S" to "𝕊", "T" to "𝕋", "U" to "𝕌",
+    "V" to "𝕍", "W" to "𝕎", "X" to "𝕏", "Y" to "𝕐", "Z" to "ℤ"
+)

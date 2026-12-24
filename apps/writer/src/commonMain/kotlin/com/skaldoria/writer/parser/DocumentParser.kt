@@ -3,6 +3,7 @@ package com.skaldoria.writer.parser
 import com.skaldoria.markdown.parser.EmphasisRules
 import com.skaldoria.markdown.parser.FenceRules
 import com.skaldoria.markdown.parser.HeadingRules
+import com.skaldoria.markdown.parser.ListRules
 import com.skaldoria.markdown.parser.MathRules
 import com.skaldoria.markdown.parser.ThematicBreakRules
 
@@ -107,24 +108,28 @@ class DocumentParser {
                 continue
             }
 
-            // 7. Lists (bullet and ordered)
-            val listBulletRegex = Regex("""^[-*+]\s+(.+)$""")
-            val listNumberedRegex = Regex("""^\d+\.\s+(.+)$""")
-            val firstListMatch = listBulletRegex.find(trimmed) ?: listNumberedRegex.find(trimmed)
-            if (firstListMatch != null) {
+            // 7. Lists (bullet and ordered), through the shared grammar so task markers parse
+            //    exactly as they do in the deck and canvas. A change of marker kind starts a new
+            //    list, matching the deck.
+            val firstItem = ListRules.listItem(line)
+            if (firstItem != null) {
                 val items = mutableListOf<String>()
-                val isOrdered = listNumberedRegex.containsMatchIn(trimmed)
+                val checks = mutableListOf<Boolean?>()
+                val isOrdered = firstItem.isOrdered
                 while (i < lines.size) {
-                    val currentTrimmed = lines[i].trim()
-                    val match = listBulletRegex.find(currentTrimmed) ?: listNumberedRegex.find(currentTrimmed)
-                    if (match != null) {
-                        items.add(match.groupValues[1].trim())
-                        i++
-                    } else {
-                        break
-                    }
+                    val item = ListRules.listItem(lines[i]) ?: break
+                    if (item.isOrdered != isOrdered) break
+                    items.add(item.content)
+                    checks.add(item.checked)
+                    i++
                 }
-                blocks.add(BulletList(items, isOrdered))
+                blocks.add(
+                    BulletList(
+                        items = items,
+                        isOrdered = isOrdered,
+                        checks = if (checks.all { it == null }) emptyList() else checks
+                    )
+                )
                 continue
             }
             

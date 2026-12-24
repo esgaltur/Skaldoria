@@ -27,7 +27,23 @@ data class CodeBlock(val language: String, val code: String) : BlockNode()
 data class ThematicBreak(val raw: String = "---") : BlockNode()
 data class MathBlock(val content: String) : BlockNode()
 data class Blockquote(val blocks: List<BlockNode>) : BlockNode()
-data class BulletList(val items: List<String>, val isOrdered: Boolean = false) : BlockNode()
+data class BulletList(
+    val items: List<String>,
+    val isOrdered: Boolean = false,
+    /**
+     * GFM task state per item, parallel to [items]: null for a plain bullet, false for `[ ]`,
+     * true for `[x]`. Empty means every item is plain, so flat lists stay allocation-free.
+     */
+    val checks: List<Boolean?> = emptyList()
+) : BlockNode() {
+    init {
+        require(checks.isEmpty() || checks.size == items.size) {
+            "checks must be parallel to items: ${checks.size} checks for ${items.size} items"
+        }
+    }
+
+    fun checkOf(index: Int): Boolean? = checks.getOrElse(index) { null }
+}
 
 sealed class InlineNode : MarkdownNode()
 data class Text(val content: String) : InlineNode()

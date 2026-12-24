@@ -367,6 +367,15 @@ class WysiwygVisualTransformation(
                             SpanStyle(color = theme.accent.copy(alpha = alpha), fontWeight = FontWeight.Bold),
                             start, transIdx
                         )
+                        // A GFM task marker folds to a ballot box: the `[` becomes the glyph and
+                        // the remaining ` ]` is hidden, so offsets still map character for character.
+                        val taskCheck = taskMarkerCheck(originalText, origIdx, lineEnd)
+                        if (taskCheck != null) {
+                            val boxStart = transIdx
+                            appendVisible(originalText[origIdx].toString(), if (taskCheck) "☑" else "☐")
+                            appendHidden(2)
+                            builder.addStyle(SpanStyle(color = theme.accent.copy(alpha = alpha)), boxStart, transIdx)
+                        }
                         appendFoldedInline(lineEnd, alpha)
                     }
 
@@ -430,3 +439,20 @@ private const val RULE_CHAR = '\u2500'
 
 /** The first `-`, `*` or `+` in a bullet marker the tokenizer has already identified. */
 private val UNORDERED_MARKER = Regex("[-*+]")
+
+/**
+ * The check state of a GFM task marker (`[ ]`, `[x]`, `[X]`) at [index], or null when there is
+ * none. As in GFM, the bracket must be followed by whitespace (or the end of the line) before
+ * any content, so `[x]done` is prose rather than a task.
+ */
+private fun taskMarkerCheck(text: String, index: Int, lineEnd: Int): Boolean? {
+    if (index + 3 > lineEnd) return null
+    val checked = when {
+        text.startsWith("[ ]", index) -> false
+        text.startsWith("[x]", index) || text.startsWith("[X]", index) -> true
+        else -> return null
+    }
+    val after = index + 3
+    if (after < lineEnd && !text[after].isWhitespace()) return null
+    return checked
+}

@@ -2,6 +2,7 @@ package com.skaldoria.writer.parser
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DocumentParserTest {
@@ -170,5 +171,33 @@ class DocumentParserTest {
         assertTrue(document.blocks[0] is Heading)
         assertTrue(document.blocks[1] is BulletList)
         assertTrue(document.blocks[2] is Paragraph)
+    }
+
+    @Test
+    fun `parse task list carries check state`() {
+        val list = parser.parse("- [ ] Open task\n- [x] Done task").blocks.single() as BulletList
+        assertEquals(listOf("Open task", "Done task"), list.items)
+        assertEquals(listOf(false, true), list.checks)
+    }
+
+    @Test
+    fun `plain list carries no check state`() {
+        val list = parser.parse("- One\n- Two").blocks.single() as BulletList
+        assertTrue(list.checks.isEmpty())
+        assertNull(list.checkOf(0))
+    }
+
+    @Test
+    fun `mixed task and plain items keep plain ones uncheckable`() {
+        val list = parser.parse("- [ ] Task\n- Plain").blocks.single() as BulletList
+        assertEquals(listOf(false, null), list.checks)
+        assertEquals("Plain", list.items[1])
+    }
+
+    @Test
+    fun `task marker without following space is prose`() {
+        val list = parser.parse("- [x]done").blocks.single() as BulletList
+        assertEquals(listOf("[x]done"), list.items)
+        assertTrue(list.checks.isEmpty())
     }
 }

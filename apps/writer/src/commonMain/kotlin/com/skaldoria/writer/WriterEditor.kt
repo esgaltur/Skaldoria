@@ -31,6 +31,7 @@ import com.skaldoria.theme.PresentationTheme
 import com.skaldoria.ui.components.CodeBlockView
 import com.skaldoria.ui.components.MathFormulaRenderer
 import com.skaldoria.ui.components.MermaidDiagramCanvas
+import com.skaldoria.ui.components.TaskCheckbox
 import com.skaldoria.ui.components.inlineMarkdown
 import com.skaldoria.writer.parser.*
 import kotlinx.coroutines.Dispatchers
@@ -359,17 +360,24 @@ private fun PreviewBlockquote(block: Blockquote, theme: SkaldoriaTheme, presenta
 private fun PreviewList(block: BulletList, theme: SkaldoriaTheme, presentationTheme: PresentationTheme) {
     Column(Modifier.padding(vertical = 8.dp, horizontal = 8.dp)) {
         block.items.forEachIndexed { index, item ->
-            Row(Modifier.padding(vertical = 4.dp)) {
-                Text(
-                    if (block.isOrdered) "${index + 1}." else "•",
-                    color = theme.accent,
-                    fontSize = WriterTypography.BodySize,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(28.dp)
-                )
+            val check = block.checkOf(index)
+            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (check != null) {
+                    Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
+                        TaskCheckbox(checked = check, theme = presentationTheme, size = 18.dp)
+                    }
+                } else {
+                    Text(
+                        if (block.isOrdered) "${index + 1}." else "•",
+                        color = theme.accent,
+                        fontSize = WriterTypography.BodySize,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(28.dp)
+                    )
+                }
                 Text(
                     text = inlineMarkdown(item, presentationTheme),
-                    color = theme.text,
+                    color = if (check == true) theme.subtext else theme.text,
                     fontSize = WriterTypography.BodySize,
                     lineHeight = WriterTypography.BodyLineHeight
                 )

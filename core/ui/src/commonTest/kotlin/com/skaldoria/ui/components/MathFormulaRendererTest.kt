@@ -112,4 +112,32 @@ class MathFormulaRendererTest {
         assertTrue(rendered.contains("Δ"))
         assertTrue(rendered.contains("elapsed"))
     }
+
+    @Test
+    fun `norm bars map to a double vertical line`() {
+        val out = LatexSymbolMapper.preprocessDelimitersAndSymbols("\\| v \\| \\lVert x \\rVert \\vert y \\rvert")
+        assertTrue("‖" in out && "|" in out, out)
+        assertTrue('\\' !in out, "a raw norm command survived: $out")
+    }
+
+    @Test
+    fun `mathcal and mathbb map to script and blackboard letters`() {
+        val theme = BuiltinThemes.SkaldoriaDark
+        val rendered = buildLatexAnnotatedString("\\mathcal{L} + \\mathbb{R}", theme, baseFontSize = 28).text
+        assertTrue("ℒ" in rendered, "script L missing: $rendered")
+        assertTrue("ℝ" in rendered, "blackboard R missing: $rendered")
+        assertTrue("\\mathcal" !in rendered && "\\mathbb" !in rendered, rendered)
+    }
+
+    @Test
+    fun `a canvas loss formula renders without raw commands`() {
+        val theme = BuiltinThemes.SkaldoriaDark
+        val rendered = buildLatexAnnotatedString(
+            "\\mathcal{L}_{canvas} = \\sum_{i} \\| v_i - p_i \\|^2",
+            theme,
+            baseFontSize = 28
+        ).text
+        listOf("ℒ", "canvas", "∑", "‖").forEach { assertTrue(it in rendered, "missing $it in: $rendered") }
+        assertTrue('\\' !in rendered, "a raw LaTeX command survived: $rendered")
+    }
 }
