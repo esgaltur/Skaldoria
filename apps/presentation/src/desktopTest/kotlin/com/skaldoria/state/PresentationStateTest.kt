@@ -263,29 +263,12 @@ class PresentationStateTest : PresentationStateTestBase() {
     }
 
     @Test
-    fun testCorporateThemeUnlocking() {
+    fun testNavyGoldThemeIsAvailableWithoutUnlock() {
         val state = presentationState()
-        assertFalse(state.isCorporateThemeUnlocked)
-        assertEquals(4, state.availableThemes.size)
-        assertFalse(state.availableThemes.any { it.id == "deutsche-borse" })
-
-        // Attempt invalid code
-        val failed = state.unlockCorporateTheme("wrong_code")
-        assertFalse(failed)
-        assertFalse(state.isCorporateThemeUnlocked)
-
-        // Attempt valid code
-        val success = state.unlockCorporateTheme("DB_CORP_2026")
-        assertTrue(success)
-        assertTrue(state.isCorporateThemeUnlocked)
-        assertEquals("Deutsche Börse", state.currentTheme.name)
         assertEquals(5, state.availableThemes.size)
-        assertTrue(state.availableThemes.any { it.id == "deutsche-borse" })
+        assertTrue(state.availableThemes.any { it.id == "navy-gold" })
 
-        // Lock corporate themes again
-        state.lockCorporateTheme()
-        assertFalse(state.isCorporateThemeUnlocked)
-        assertEquals("Skaldoria Dark", state.currentTheme.name)
-        assertEquals(4, state.availableThemes.size)
+        state.selectTheme(BuiltinThemes.NavyGold)
+        assertEquals("Navy & Gold", state.currentTheme.name)
     }
 }

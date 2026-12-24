@@ -43,24 +43,10 @@ class ThemeCyclingTest : PresentationStateTestBase() {
     }
 
     @Test
-    fun `cycling never selects a locked corporate theme`() {
-        // The corporate theme sits behind an access code. Cycling past it would hand out a
-        // gated theme for the price of pressing a key.
+    fun `cycling includes the navy and gold theme`() {
+        // Every built-in theme is available, so the navy-and-gold theme is part of the rotation
+        // without any unlock.
         val state = presentationState()
-        repeat(state.availableThemes.size * 2) {
-            state.cycleTheme()
-            assertTrue(
-                state.currentTheme.id != BuiltinThemes.DeutscheBorseExecutive.id,
-                "a locked theme must never be reachable by cycling"
-            )
-        }
-    }
-
-    @Test
-    fun `cycling includes the corporate theme once unlocked`() {
-        val state = presentationState()
-        state.isCorporateThemeUnlocked = true
-
         val seen = mutableSetOf<String>()
         repeat(state.availableThemes.size + 1) {
             state.cycleTheme()
@@ -68,19 +54,17 @@ class ThemeCyclingTest : PresentationStateTestBase() {
         }
 
         assertTrue(
-            seen.contains(BuiltinThemes.DeutscheBorseExecutive.id),
-            "an unlocked theme should join the rotation"
+            seen.contains(BuiltinThemes.NavyGold.id),
+            "the navy-and-gold theme should be reachable by cycling"
         )
     }
 
     @Test
     fun `cycling from a theme no longer available starts from the beginning`() {
-        // Locking the corporate theme while it is active leaves `currentTheme` outside the
-        // available list; cycling must recover rather than sticking or throwing.
+        // A current theme outside the available list (e.g. a retired id) must not stick or
+        // throw; cycling recovers to a real theme.
         val state = presentationState()
-        state.isCorporateThemeUnlocked = true
-        state.currentTheme = BuiltinThemes.DeutscheBorseExecutive
-        state.isCorporateThemeUnlocked = false
+        state.currentTheme = BuiltinThemes.SkaldoriaDark.copy(id = "retired-theme")
 
         state.cycleTheme()
 

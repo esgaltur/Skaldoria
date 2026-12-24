@@ -168,10 +168,11 @@ by opening with ` ```` `. A `---` inside any fence is code and never splits a sl
 | `sleek-light` | Modern Light Studio | Royal Indigo (`#4338CA`) | Pure White (`#FFFFFF`) | $\ge 4.5:1$ (Enforced) |
 | `cyber-midnight` | Neon Terminal | Neon Magenta (`#EC4899`) | Obsidian (`#05050A`) | $\ge 8.0:1$ |
 | `minimalist-editorial` | Editorial Serif | Warm Ochre (`#C2410C`) | Cream (`#FAF7F2`) | $\ge 4.5:1$ (Enforced) |
-| `deutsche-borse` *(Restricted)* | Corporate Executive | DB Navy (`#000099`) | Clean White (`#F8FAFC`) | $\ge 7.0:1$ (Enforced) |
+| `navy-gold` | Navy & Gold (formal/institutional) | Deep Navy (`#000099`) | Clean White (`#F8FAFC`) | $\ge 7.0:1$ (Enforced) |
 
-### 4.2 Corporate Theme Security & Access Code Gate
-- The `deutsche-borse` corporate theme is gated behind an authentication dialog.
+### 4.2 Theme Availability
+- Every built-in theme, including `navy-gold`, is available to all users; there is no access-code gate.
+- `getById` still resolves the legacy `deutsche-borse` id to `navy-gold`, so decks saved under the former id keep their look.
 
 ### 4.3 Adaptive Contrast Enforcer (WCAG 2.1 AA)
 - Dynamically calculates relative luminance $L = 0.2126 R_L + 0.7152 G_L + 0.0722 B_L$.

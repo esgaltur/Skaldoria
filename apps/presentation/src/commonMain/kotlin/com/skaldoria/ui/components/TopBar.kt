@@ -39,10 +39,6 @@ fun TopBar(
         RemotePairingDialog(state = state, onDismiss = { showRemoteDialog = false })
     }
 
-    if (state.isUnlockThemeDialogOpen) {
-        UnlockCorporateThemeDialog(state = state, onDismiss = state::closeUnlockThemeDialog)
-    }
-
     if (state.gridOverview.isOpenOn(DeckSurface.Studio)) {
         SlideGridOverviewDialog(state = state, onDismiss = state.gridOverview::close)
     }
@@ -395,15 +391,7 @@ fun TopBar(
                     ) {
                         state.availableThemes.forEach { theme ->
                             DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(theme.name)
-                                        if (theme.id == "deutsche-borse") {
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("CORP", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = theme.primary)
-                                        }
-                                    }
-                                },
+                                text = { Text(theme.name) },
                                 leadingIcon = {
                                     Box(
                                         Modifier
@@ -415,54 +403,6 @@ fun TopBar(
                                 onClick = {
                                     state.selectTheme(theme)
                                     themeMenuExpanded = false
-                                }
-                            )
-                        }
-
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = state.currentTheme.cardBorder)
-
-                        if (!state.isCorporateThemeUnlocked) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Unlock Enterprise Theme...",
-                                        color = state.currentTheme.accent,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Lock,
-                                        contentDescription = null,
-                                        tint = state.currentTheme.accent,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                onClick = {
-                                    themeMenuExpanded = false
-                                    state.openUnlockThemeDialog()
-                                }
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Lock Enterprise Themes",
-                                        color = state.currentTheme.textMuted,
-                                        fontSize = 13.sp
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.LockOpen,
-                                        contentDescription = null,
-                                        tint = state.currentTheme.textMuted,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                onClick = {
-                                    themeMenuExpanded = false
-                                    state.lockCorporateTheme()
                                 }
                             )
                         }

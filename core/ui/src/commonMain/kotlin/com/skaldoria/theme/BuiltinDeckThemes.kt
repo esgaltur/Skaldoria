@@ -125,8 +125,8 @@ object BuiltinDeckThemes {
      * Wraps a bare colour palette in the default chrome.
      *
      * The bridge for everything that still selects a `PresentationTheme` — the `T` cycling
-     * shortcut, the corporate unlock, the existing picker — so those keep working untouched
-     * while chrome is adopted.
+     * shortcut and the existing picker — so those keep working untouched while chrome is
+     * adopted.
      */
     fun withDefaultChrome(colors: PresentationTheme): DeckTheme =
         Default.copy(id = colors.id, name = colors.name, colors = colors)

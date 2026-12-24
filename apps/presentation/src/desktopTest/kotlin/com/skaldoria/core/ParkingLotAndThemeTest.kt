@@ -62,36 +62,6 @@ class ParkingLotAndThemeTest : PresentationStateTestBase() {
     }
 
     @Test
-    fun testCorporateThemeLockAndUnlock() {
-        val state = presentationState()
-        
-        // Deutsche Börse should not be in public availableThemes when locked
-        assertFalse(state.isCorporateThemeUnlocked)
-        assertFalse(state.availableThemes.any { it.id == "deutsche-borse" })
-
-        // Attempt unlock with invalid code
-        val invalidResult = state.unlockCorporateTheme("WRONG_CODE")
-        assertFalse(invalidResult)
-        assertFalse(state.isCorporateThemeUnlocked)
-
-        // Attempt unlock with valid corporate access code
-        val validResult = state.unlockCorporateTheme("DB_CORP_2026")
-        assertTrue(validResult)
-        assertTrue(state.isCorporateThemeUnlocked)
-        assertTrue(state.availableThemes.any { it.id == "deutsche-borse" })
-
-        // Can select the theme now
-        val dbTheme = state.availableThemes.first { it.id == "deutsche-borse" }
-        state.currentTheme = dbTheme
-        assertEquals("deutsche-borse", state.currentTheme.id)
-
-        // Relock
-        state.lockCorporateTheme()
-        assertFalse(state.isCorporateThemeUnlocked)
-        assertFalse(state.availableThemes.any { it.id == "deutsche-borse" })
-    }
-
-    @Test
     fun testAdaptiveContrastEnforcement() {
         val lightBackground = Color(0xFFFFFFFF) // pure white
         val tooLightGray = Color(0xFFE2E8F0) // ~1.2:1 contrast ratio

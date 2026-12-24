@@ -273,19 +273,12 @@ class PresentationState(
     // no Compose state. Both flags are residue of a superseded design, so there was nothing to
     // wire them to. They outlived the 2026-08-06 dead-code pass because that pass scanned
     // functions, not properties.
-    var isUnlockThemeDialogOpen by mutableStateOf(false)
-    var isCorporateThemeUnlocked by mutableStateOf(false)
-
     val availableThemes: List<PresentationTheme>
-        get() = if (isCorporateThemeUnlocked) BuiltinThemes.allWithCorporate else BuiltinThemes.publicThemes
+        get() = BuiltinThemes.all
 
     /**
-     * Advances to the next theme (AUT-01, the `T` shortcut).
-     *
-     * Cycles [availableThemes] rather than every built-in, so a corporate theme behind the
-     * access-code gate is never handed out by pressing a key. A current theme that is not in
-     * the available list — locking the corporate theme while it is active — restarts from the
-     * beginning instead of sticking.
+     * Advances to the next theme (AUT-01, the `T` shortcut). Every built-in theme is available,
+     * so cycling walks the whole list; a current theme outside it restarts from the beginning.
      */
     override fun cycleTheme() {
         val themes = availableThemes
@@ -307,8 +300,6 @@ class PresentationState(
     }
 
     fun closeParkingLotDrawer() { isParkingLotDrawerOpen = false }
-    fun openUnlockThemeDialog() { isUnlockThemeDialogOpen = true }
-    fun closeUnlockThemeDialog() { isUnlockThemeDialogOpen = false }
     /** Leaving the deck ends the talk, so the speaker console never outlives the deck it drives. */
     override fun exitFullscreen() = endPresenting()
     /**
@@ -323,22 +314,6 @@ class PresentationState(
     }
     fun togglePerSlideEditorMode() { isPerSlideEditorMode = !isPerSlideEditorMode }
     fun toggleFollowCaret() { isFollowCaretEnabled = !isFollowCaretEnabled }
-
-    fun unlockCorporateTheme(code: String): Boolean {
-        if (BuiltinThemes.isCorporateCode(code)) {
-            isCorporateThemeUnlocked = true
-            currentTheme = BuiltinThemes.DeutscheBorseExecutive
-            return true
-        }
-        return false
-    }
-
-    fun lockCorporateTheme() {
-        isCorporateThemeUnlocked = false
-        if (currentTheme.id == "deutsche-borse") {
-            currentTheme = BuiltinThemes.SkaldoriaDark
-        }
-    }
 
     /**
      * F-08: the room's contributions — questions and ballots — with their SEC-5 bounds.
@@ -710,7 +685,7 @@ class PresentationState(
     fun restoreUiPreferences() {
         val config = preferences.loadUiPreferences()
         editorFontSize = config.editorFontSize.coerceIn(10, 32)
-        BuiltinThemes.allWithCorporate.firstOrNull { it.id == config.themeId }?.let { currentTheme = it }
+        currentTheme = BuiltinThemes.getById(config.themeId)
         hudVisibility = HudVisibility.fromStorage(config.hudVisibility)
         SlideTransition.entries.firstOrNull { it.name.equals(config.transition, ignoreCase = true) }
             ?.let { transition = it }

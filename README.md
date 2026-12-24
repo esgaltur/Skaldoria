@@ -80,7 +80,7 @@ $\Delta t = t_{elapsed} - (T_{target} / N_{total}) \cdot i_{current}$.
 - Full support for fractions (`\frac{a}{b}`), roots (`\sqrt{x}`), Greek symbols (`\alpha`, `\beta`, `\Delta`, `\Omega`),
   calculus operators (`\sum`, `\int`, `\prod`), and subscripts/superscripts (`t_{elapsed}`, `e^{-i\pi}`).
 
-### 4. 🔒 Enterprise Corporate Themes & Adaptive Contrast Science
+### 4. 🎨 Themes & Adaptive Contrast Science
 
 - **WCAG 2.1 AA Adaptive Contrast Enforcer**: Mathematical color contrast enforcer calculating relative luminance and
   adjusting HSL lightness to guarantee a contrast ratio $CR \ge 4.5:1$ across all light surfaces and editor syntax

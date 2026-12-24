@@ -17,18 +17,15 @@ class BuiltinThemesTest {
         assertTrue(themeNames.contains("Sleek Light"))
         assertTrue(themeNames.contains("Cyber Midnight"))
         assertTrue(themeNames.contains("Minimalist Editorial"))
-        assertTrue(themeNames.contains("Deutsche Börse"))
+        assertTrue(themeNames.contains("Navy & Gold"))
     }
 
     @Test
-    fun testPublicVsCorporateThemes() {
-        assertEquals(4, BuiltinThemes.publicThemes.size)
-        assertFalse(BuiltinThemes.publicThemes.any { it.id == "deutsche-borse" })
-
-        assertTrue(BuiltinThemes.allWithCorporate.any { it.id == "deutsche-borse" })
+    fun testEveryThemeIsPublic() {
+        assertEquals(5, BuiltinThemes.publicThemes.size)
+        assertEquals(BuiltinThemes.all, BuiltinThemes.publicThemes)
+        assertTrue(BuiltinThemes.publicThemes.any { it.id == "navy-gold" })
     }
-
-
 
     @Test
     fun testGetByIdFallback() {
@@ -38,8 +35,12 @@ class BuiltinThemesTest {
         val cyber = BuiltinThemes.getById("cyber-midnight")
         assertEquals("Cyber Midnight", cyber.name)
 
-        val corporate = BuiltinThemes.getById("deutsche-borse")
-        assertEquals("Deutsche Börse", corporate.name)
+        val navyGold = BuiltinThemes.getById("navy-gold")
+        assertEquals("Navy & Gold", navyGold.name)
+
+        // Decks saved under the theme's former id keep their look.
+        val legacy = BuiltinThemes.getById("deutsche-borse")
+        assertEquals("Navy & Gold", legacy.name)
 
         val fallback = BuiltinThemes.getById("non-existent-theme-id")
         assertEquals("Skaldoria Dark", fallback.name)

@@ -109,27 +109,27 @@ object BuiltinThemes {
     )
 
     /**
-     * Corporate Enterprise Executive Theme (Restricted Access).
-     * High-contrast, executive deep navy and gold styling for institutional presentations.
+     * High-contrast deep navy and gold styling for formal, institutional presentations.
+     * A regular built-in theme, available to everyone like the rest.
      */
-    val DeutscheBorseExecutive = PresentationTheme(
-        id = "deutsche-borse",
-        name = "Deutsche Börse",
+    val NavyGold = PresentationTheme(
+        id = "navy-gold",
+        name = "Navy & Gold",
         isDark = false,
         background = Color(0xFFF8FAFC),
         surface = Color(0xFFFFFFFF),
         surfaceVariant = Color(0xFFF1F5F9),
         cardBorder = Color(0xFFCBD5E1),
-        primary = Color(0xFF000099),       // Deutsche Börse Corporate Navy
-        accent = Color(0xFF0055B8),        // Executive Accent Blue
-        success = Color(0xFF00873E),       // Corporate Green
-        warning = Color(0xFFB45309),       // Deep Gold / Amber
+        primary = Color(0xFF000099),       // Deep navy
+        accent = Color(0xFF0055B8),        // Accent blue
+        success = Color(0xFF00873E),       // Green
+        warning = Color(0xFFB45309),       // Deep gold / amber
         textPrimary = Color(0xFF0A0E1A),   // Deep crisp dark navy/black (high contrast)
         textSecondary = Color(0xFF1E293B), // Deep slate gray
         textMuted = Color(0xFF475569),     // Crisp readable gray
         codeBackground = Color(0xFFF1F5F9),// High-contrast clean code box
         codeText = Color(0xFF0A0E1A),      // Deep visible navy/black
-        codeKeyword = Color(0xFF000099),   // DB Blue
+        codeKeyword = Color(0xFF000099),   // Navy
         codeString = Color(0xFF007A37),    // Deep accessible green
         codeComment = Color(0xFF475569),   // Crisp comment gray
         codeNumber = Color(0xFF92400E),    // Deep gold/amber
@@ -138,24 +138,14 @@ object BuiltinThemes {
         badgeText = Color(0xFF000099)
     )
 
-    val publicThemes = listOf(SkaldoriaDark, SleekLight, CyberMidnight, MinimalistEditorial)
-    val allWithCorporate = listOf(SkaldoriaDark, SleekLight, CyberMidnight, MinimalistEditorial, DeutscheBorseExecutive)
-    val all = allWithCorporate
+    val publicThemes = listOf(SkaldoriaDark, SleekLight, CyberMidnight, MinimalistEditorial, NavyGold)
+    val all = publicThemes
 
-    val corporateUnlockCodes = setOf(
-        "DB_CORP_2026",
-        "deutsche-borse",
-        "DEUTSCHE_BORSE",
-        "DB_EXECUTIVE",
-        "FRANKFURT_FLOOR",
-        "DEUTSCHE-BOERSE",
-        "DB2026"
-    )
-
-    fun isCorporateCode(input: String): Boolean {
-        val trimmed = input.trim()
-        return corporateUnlockCodes.any { it.equals(trimmed, ignoreCase = true) }
-    }
-
-    fun getById(id: String): PresentationTheme = allWithCorporate.find { it.id == id } ?: SkaldoriaDark
+    /**
+     * Resolves a theme id, tolerating the legacy id this theme shipped under before it was
+     * renamed, so decks saved with the old id keep their look instead of falling back.
+     */
+    fun getById(id: String): PresentationTheme =
+        all.find { it.id == id }
+            ?: if (id == "deutsche-borse") NavyGold else SkaldoriaDark
 }

@@ -33,9 +33,9 @@
    - [Instant QR Code Pairing](#instant-qr-code-pairing)
    - [Speaker Mobile Remote (`/remote`)](#speaker-mobile-remote-remote)
    - [Audience Live Interaction Portal (`/audience`)](#audience-live-interaction-portal-audience)
-9. [Themes, Corporate Access Codes & Contrast Science](#9-themes-corporate-access-codes--contrast-science)
+9. [Themes & Contrast Science](#9-themes--contrast-science)
    - [Selecting Themes](#selecting-themes)
-   - [Unlocking Restricted Corporate Themes](#unlocking-restricted-corporate-themes)
+   - [Available Themes](#available-themes)
    - [WCAG 2.1 AA Adaptive Contrast Engine](#wcag-21-aa-adaptive-contrast-engine)
 10. [Exporting Decks (HTML & PDF)](#10-exporting-decks-html--pdf)
 11. [Complete Keyboard Shortcuts Reference](#11-complete-keyboard-shortcuts-reference)
@@ -361,7 +361,7 @@ pick a different address — one starting `192.168.` or `10.` that matches your 
 
 ---
 
-## 9. Themes, Corporate Access Codes & Contrast Science
+## 9. Themes & Contrast Science
 
 ### Selecting Themes
 Choose from curated high-contrast presentation themes in the top bar:
@@ -371,10 +371,11 @@ Choose from curated high-contrast presentation themes in the top bar:
 * **Solarized Dark**: Classic developer terminal palette.
 * **Emerald Forest**: Rich green and gold palette.
 
-### Unlocking Restricted Corporate Themes
-Enterprise corporate themes (e.g. **Deutsche Börse Executive**) are gated behind security access codes:
-1. Click the **Theme Selector** -> **Corporate Themes**.
-3. The theme instantly unlocks and applies across all editor and presentation surfaces.
+### Available Themes
+Every built-in theme is available to everyone — there are no access codes or locked tiers. The
+**Navy & Gold** theme (high-contrast deep navy and gold for formal, institutional decks) sits in the
+same **Theme Selector** list as the rest and applies instantly across the editor and presentation
+surfaces.
 
 ### WCAG 2.1 AA Adaptive Contrast Engine
 All themes pass through the `AdaptiveContrastEnforcer` and `ColorScience` mathematical engines:
